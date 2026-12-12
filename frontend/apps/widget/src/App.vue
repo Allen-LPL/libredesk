@@ -2,6 +2,7 @@
   <div
     class="libredesk-widget-app text-foreground bg-background"
     :class="{ dark: widgetStore.isDark, mobile: widgetStore.isMobileFullScreen }"
+    :data-theme="widgetStore.resolvedTheme"
     :style="customColorStyle"
     @click.once="initAudioContext"
     @touchstart.once="initAudioContext"
@@ -61,10 +62,27 @@ const customColorStyle = computed(() => {
   return style
 })
 
+// Apply initial theme & context_link from URL params or host window settings if present
+const initialParams = new URLSearchParams(window.location.search)
+const initialTheme = initialParams.get('theme')
+if (initialTheme === 'dark' || initialTheme === 'light') {
+  widgetStore.setThemeOverride(initialTheme)
+}
+const hostSettings = window.libredeskSettings || window.LibredeskSettings
+if (hostSettings?.theme) {
+  widgetStore.setThemeOverride(hostSettings.theme)
+}
+if (hostSettings?.contextLink) {
+  widgetStore.setContextLink(hostSettings.contextLink)
+}
+
 // Dropdowns and dialogs portal to document.body, outside the app wrapper.
 watch(
-  () => widgetStore.isDark,
-  (dark) => document.documentElement.classList.toggle('dark', dark),
+  () => widgetStore.resolvedTheme,
+  (theme) => {
+    document.documentElement.classList.toggle('dark', theme === 'dark')
+    document.documentElement.setAttribute('data-theme', theme)
+  },
   { immediate: true }
 )
 
@@ -175,6 +193,10 @@ const setupParentMessageListeners = () => {
       }
     } else if (event.data.type === 'SET_LANGUAGE') {
       await setLanguage(event.data.language)
+    } else if (event.data.type === 'SET_THEME') {
+      widgetStore.setThemeOverride(event.data.theme)
+    } else if (event.data.type === 'SET_CONTEXT_LINK') {
+      widgetStore.setContextLink(event.data.contextLink || event.data.context_link || null)
     } else if (event.data.type === 'SET_JWT_TOKEN') {
       if (event.data.visitorToken) {
         initVisitorToken(event.data.visitorToken)

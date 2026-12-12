@@ -172,6 +172,15 @@ const submitCSATResponse = (csatUuid, rating, feedback) =>
 const nextCampaign = (data) => http.post('/api/v1/widget/chat/campaigns/next', data)
 const campaignEvent = (data) => http.post('/api/v1/widget/chat/campaigns/event', data)
 
+// YX Unified Escrow & Staff Verification Public APIs
+const ensurePublicEscrowSession = (data) => http.post('/api/v1/public/escrow/session', data)
+const getPublicEscrowSession = (uuid) => http.get(`/api/v1/public/escrow/session/${uuid}`)
+const sendPublicEscrowMessage = (uuid, data) =>
+  http.post(`/api/v1/public/escrow/session/${uuid}/messages`, data)
+const handoffPublicEscrowSession = (uuid, data = {}) =>
+  http.post(`/api/v1/public/escrow/session/${uuid}/handoff`, data, { timeout: 120000 })
+const verifyStaffIdentity = (params) => http.get('/api/v1/public/staff/verify', { params })
+
 export default {
   nextCampaign,
   campaignEvent,
@@ -192,5 +201,10 @@ export default {
   closeChatConversation,
   uploadMedia,
   updateConversationLastSeen,
-  submitCSATResponse
+  submitCSATResponse,
+  ensurePublicEscrowSession,
+  getPublicEscrowSession,
+  sendPublicEscrowMessage,
+  handoffPublicEscrowSession,
+  verifyStaffIdentity
 }

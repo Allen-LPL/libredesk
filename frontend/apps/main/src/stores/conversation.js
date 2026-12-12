@@ -1113,6 +1113,52 @@ export const useConversationStore = defineStore('conversation', () => {
     incrementMessageVersion()
   }
 
+  function pushEscrowMessage (conversationUUID, rawMessage) {
+    if (!conversationUUID || !rawMessage?.uuid) return
+    if (conversation.data?.uuid !== conversationUUID) {
+      if (messages.data.hasConversation(conversationUUID)) {
+        staleConversationUUIDs.add(conversationUUID)
+      }
+      return
+    }
+    if (messages.data.hasMessage(conversationUUID, rawMessage.uuid)) return
+
+    let parsedMeta = rawMessage.meta
+    if (typeof parsedMeta === 'string') {
+      try {
+        parsedMeta = JSON.parse(parsedMeta)
+      } catch {
+        parsedMeta = {}
+      }
+    }
+
+    const normalized = {
+      ...rawMessage,
+      conversation_uuid: conversationUUID,
+      type: rawMessage.type || (rawMessage.sender_type === 'contact' ? 'incoming' : 'outgoing'),
+      content_type: rawMessage.content_type || 'text',
+      attachments: Array.isArray(rawMessage.attachments) ? rawMessage.attachments : [],
+      meta: parsedMeta || {},
+      author: rawMessage.author || {
+        id: rawMessage.sender_id || 0,
+        type: rawMessage.sender_type || 'agent',
+        first_name: rawMessage.sender_name || (rawMessage.sender_type === 'contact' ? '买家' : '专员'),
+        last_name: '',
+        avatar_url: ''
+      }
+    }
+
+    messages.data.addMessage(conversationUUID, normalized)
+    incrementMessageVersion()
+    updateConversationLastMessage(conversationUUID, normalized)
+    setTimeout(() => {
+      emitter.emit(EMITTER_EVENTS.NEW_MESSAGE, {
+        conversation_uuid: conversationUUID,
+        message: normalized
+      })
+    }, 50)
+  }
+
   function removePendingMessage (conversationUUID, tempUUID) {
     messages.data.removeMessage(conversationUUID, tempUUID)
     incrementMessageVersion()
@@ -1378,6 +1424,7 @@ export const useConversationStore = defineStore('conversation', () => {
     markAsUnread,
     incrementUnread,
     updateConversationMessage,
+    pushEscrowMessage,
     snoozeConversation,
     fetchConversation,
     fetchConversationsList,

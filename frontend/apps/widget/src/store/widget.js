@@ -13,6 +13,9 @@ export const useWidgetStore = defineStore('widget', () => {
     const connectionFailed = ref(false)
     const connecting = ref(false)
     const connected = ref(false)
+    const themeOverride = ref('')
+    const contextLink = ref(null)
+    const escrowMode = ref('ai')
 
 
     const prefersDark = ref(false)
@@ -27,11 +30,17 @@ export const useWidgetStore = defineStore('widget', () => {
     // Getters
     const isChatView = computed(() => isInChatView.value)
 
-    const isDark = computed(() => {
-        if (config.value.theme === 'dark') return true
-        if (config.value.theme === 'system') return prefersDark.value
-        return false
+    const resolvedTheme = computed(() => {
+        if (themeOverride.value === 'dark' || themeOverride.value === 'light') {
+            return themeOverride.value
+        }
+        if (config.value.theme === 'dark') return 'dark'
+        if (config.value.theme === 'light') return 'light'
+        if (config.value.theme === 'system') return prefersDark.value ? 'dark' : 'light'
+        return 'dark'
     })
+
+    const isDark = computed(() => resolvedTheme.value === 'dark')
 
     const branding = computed(() => config.value.branding?.[isDark.value ? 'dark' : 'light'] || {})
 
@@ -143,6 +152,22 @@ export const useWidgetStore = defineStore('widget', () => {
         connected.value = value
     }
 
+    const setThemeOverride = (theme) => {
+        if (theme === 'dark' || theme === 'light') {
+            themeOverride.value = theme
+        } else if (theme === 'system' || theme === '') {
+            themeOverride.value = ''
+        }
+    }
+
+    const setContextLink = (link) => {
+        contextLink.value = link && typeof link === 'object' ? { ...link } : null
+    }
+
+    const setEscrowMode = (mode) => {
+        if (mode) escrowMode.value = mode
+    }
+
     return {
         // State
         isOpen,
@@ -155,9 +180,13 @@ export const useWidgetStore = defineStore('widget', () => {
         connectionFailed,
         connecting,
         connected,
+        themeOverride,
+        contextLink,
+        escrowMode,
 
         // Getters
         isChatView,
+        resolvedTheme,
         isDark,
         branding,
 
@@ -177,5 +206,8 @@ export const useWidgetStore = defineStore('widget', () => {
         setConnectionFailed,
         setConnecting,
         setConnected,
+        setThemeOverride,
+        setContextLink,
+        setEscrowMode,
     }
 })

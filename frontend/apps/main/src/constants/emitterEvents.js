@@ -14,7 +14,9 @@ export const EMITTER_EVENTS = {
     REPLY_BOX_SET_TYPE: 'reply-box-set-type',
     REPLY_BOX_TOGGLE_MINIMIZE: 'reply-box-toggle-minimize',
     CONVERSATION_ACTION: 'conversation-action',
-    CONTACT_ACTION: 'contact-action'
+    CONTACT_ACTION: 'contact-action',
+    OPEN_ESCROW_CARD_PICKER: 'open-escrow-card-picker',
+    OPEN_ESCROW_SIDEBAR_TAB: 'open-escrow-sidebar-tab'
 }
 
 export const CONVERSATION_ACTIONS = {

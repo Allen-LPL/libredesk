@@ -1,13 +1,13 @@
 import axios from 'axios'
 import qs from 'qs'
 
-const http = axios.create({
+export const http = axios.create({
   timeout: 10000,
   responseType: 'json'
 })
 
 // LLM calls can take 30-40s+, well past the default request timeout.
-const AI_TIMEOUT = 120000
+export const AI_TIMEOUT = 120000
 
 function getCSRFToken () {
   const name = 'csrf_token='

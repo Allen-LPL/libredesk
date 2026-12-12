@@ -1,8 +1,9 @@
 <template>
   <Tabs v-model="activeTab" class="flex h-full min-h-0 flex-col" @keydown.capture="copilotPointerOpened = false">
     <div class="flex h-14 shrink-0 items-center border-b border-border px-3">
-      <TabsList class="h-full w-full justify-start gap-6 rounded-none bg-transparent p-0">
+      <TabsList class="h-full w-full justify-start gap-5 rounded-none bg-transparent p-0">
         <TabsTrigger value="details" :class="SIDEBAR_TAB_CLASS">{{ $t('copilot.details') }}</TabsTrigger>
+        <TabsTrigger value="escrow" :class="SIDEBAR_TAB_CLASS">担保交易</TabsTrigger>
         <TabsTrigger value="copilot" :class="SIDEBAR_TAB_CLASS" @pointerdown="copilotPointerOpened = activeTab !== 'copilot'">{{ COPILOT_NAME }}</TabsTrigger>
       </TabsList>
     </div>
@@ -182,6 +183,10 @@
       </Accordion>
     </TabsContent>
 
+    <TabsContent value="escrow" class="mt-0 min-h-0 flex-1 overflow-hidden">
+      <EscrowPanel />
+    </TabsContent>
+
     <TabsContent value="copilot" class="flex-1 min-h-0 mt-0" :class="{ 'copilot-entry': copilotPointerOpened }">
       <CopilotPanel />
     </TabsContent>
@@ -206,6 +211,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@shared-ui/components/
 import ConversationInfo from './ConversationInfo.vue'
 import ConversationSideBarContact from '@/features/conversation/sidebar/ConversationSideBarContact.vue'
 import CopilotPanel from '@/features/conversation/sidebar/CopilotPanel.vue'
+import EscrowPanel from '@/features/conversation/sidebar/EscrowPanel.vue'
 import { handleHTTPError } from '@shared-ui/utils/http.js'
 import { EMITTER_EVENTS, CONVERSATION_ACTIONS } from '@/constants/emitterEvents.js'
 import { useEmitter } from '@/composables/useEmitter'
@@ -364,8 +370,18 @@ const onPaletteAction = (action) => {
   if (action === CONVERSATION_ACTIONS.SUGGEST_TAGS) suggestTags()
 }
 
-onMounted(() => emitter.on(EMITTER_EVENTS.CONVERSATION_ACTION, onPaletteAction))
-onUnmounted(() => emitter.off(EMITTER_EVENTS.CONVERSATION_ACTION, onPaletteAction))
+const onOpenEscrowTab = () => {
+  activeTab.value = 'escrow'
+}
+
+onMounted(() => {
+  emitter.on(EMITTER_EVENTS.CONVERSATION_ACTION, onPaletteAction)
+  emitter.on(EMITTER_EVENTS.OPEN_ESCROW_SIDEBAR_TAB, onOpenEscrowTab)
+})
+onUnmounted(() => {
+  emitter.off(EMITTER_EVENTS.CONVERSATION_ACTION, onPaletteAction)
+  emitter.off(EMITTER_EVENTS.OPEN_ESCROW_SIDEBAR_TAB, onOpenEscrowTab)
+})
 
 const applySuggestedTag = (tag) => {
   const conv = conversationStore.current

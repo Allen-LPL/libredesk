@@ -20,9 +20,9 @@
                 throw new Error('inboxID is required');
             }
 
-            this.IFRAME_BORDER_RADIUS = '20px';
-            this.IFRAME_BOX_SHADOW = 'rgba(9, 14, 21, 0.9) 0px 5px 40px 0px';
-            this.LAUNCHER_DROP_SHADOW = 'drop-shadow(rgba(9, 14, 21, 0.54) 0px 1px 6px) drop-shadow(rgba(9, 14, 21, 0.9) 0px 2px 32px)';
+            this.IFRAME_BORDER_RADIUS = '6px';
+            this.IFRAME_BOX_SHADOW = 'rgba(10, 10, 10, 0.42) 0px 10px 28px 0px';
+            this.LAUNCHER_DROP_SHADOW = 'drop-shadow(rgba(10, 10, 10, 0.36) 0px 2px 10px)';
             this.IFRAME_WIDTH = '400px';
             this.IFRAME_HEIGHT = '700px';
             this.EXPANDED_WIDTH = '750px';
@@ -70,6 +70,9 @@
             this.isExpanded = false;
             this.hideLauncher = config.hideLauncher || false;
             this.language = config.language || '';
+            const globalSettings = window.libredeskSettings || window.LibredeskSettings || {};
+            this.theme = config.theme || globalSettings.theme || (document.documentElement && document.documentElement.getAttribute('data-theme')) || '';
+            this.contextLink = config.contextLink || config.context_link || globalSettings.contextLink || globalSettings.context_link || null;
             this.widgetLoaded = false;
             this._onShowCallback = null;
             this._onHideCallback = null;
@@ -333,7 +336,8 @@
             this.iframe.id = `libredesk-widget-${this.config.inboxID}`;
             this.toggleButton.setAttribute('aria-controls', this.iframe.id);
             this.iframe.src = `${this.config.baseURL}/widget?inbox_id=${encodeURIComponent(this.config.inboxID)}&parent_origin=${encodeURIComponent(window.location.origin)}` +
-                (this.language ? `&lang=${encodeURIComponent(this.language)}` : '');
+                (this.language ? `&lang=${encodeURIComponent(this.language)}` : '') +
+                (this.theme === 'dark' || this.theme === 'light' ? `&theme=${encodeURIComponent(this.theme)}` : '');
             this.iframeLanguage = this.language;
             this.iframe.title = 'libredesk';
             this.iframe.style.cssText = `
@@ -395,7 +399,7 @@
 
         launcherColor () {
             const branding = this.branding();
-            return branding.launcher?.color || branding.colors?.primary || '#000000';
+            return branding.launcher?.color || branding.colors?.primary || '#FF5A1F';
         }
 
         applyLauncherTheme () {
@@ -586,6 +590,12 @@
         handleVueAppReady () {
             this.startPageTracking();
             this.sendMobileState();
+            if (this.theme === 'dark' || this.theme === 'light') {
+                this.postToIframe({ type: 'SET_THEME', theme: this.theme });
+            }
+            if (this.contextLink) {
+                this.postToIframe({ type: 'SET_CONTEXT_LINK', contextLink: this.contextLink });
+            }
 
             var visitorToken = this.getCookie(this.getCookieName('visitor'));
 
@@ -976,6 +986,16 @@
             }
         }
 
+        setTheme (theme) {
+            this.theme = theme === 'dark' || theme === 'light' ? theme : '';
+            this.postToIframe({ type: 'SET_THEME', theme: this.theme || 'system' });
+        }
+
+        setContextLink (contextLink) {
+            this.contextLink = contextLink && typeof contextLink === 'object' ? contextLink : null;
+            this.postToIframe({ type: 'SET_CONTEXT_LINK', contextLink: this.contextLink });
+        }
+
         logout () {
             this.clearPreviews();
             this.deleteCookie(this.getCookieName('session'));
@@ -1028,8 +1048,9 @@
     };
 
     function autoInit () {
-        if (window.LibredeskSettings) {
-            window.initLibredesk(window.LibredeskSettings);
+        const settings = window.LibredeskSettings || window.libredeskSettings;
+        if (settings) {
+            window.initLibredesk(settings);
         }
     }
 

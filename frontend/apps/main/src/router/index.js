@@ -45,6 +45,18 @@ const routes = [
         meta: { titleKey: 'globals.terms.contact', titleCount: 2 }
       },
       {
+        path: 'escrow-alerts',
+        name: 'escrow-alerts',
+        component: () => import('@main/views/escrow/EscrowAlertsView.vue'),
+        meta: { title: '担保超时预警' }
+      },
+      {
+        path: 'settings/escrow-staff',
+        name: 'escrow-staff',
+        component: () => import('@main/views/escrow/EscrowStaffView.vue'),
+        meta: { title: '官方客服工号管理' }
+      },
+      {
         path: '/reports',
         name: 'reports',
         redirect: '/reports/overview',
@@ -724,9 +736,11 @@ router.beforeEach((to, from, next) => {
   const i18n = getI18n()
   const typeKey = typeof to.meta?.typeKey === 'function' ? to.meta.typeKey(to) : ''
   const titleKey = typeKey || to.meta?.titleKey
-  const pageTitle = titleKey && i18n
-    ? i18n.global.t(titleKey, to.meta?.titleCount || 1)
-    : ''
+  const pageTitle = to.meta?.title
+    ? to.meta.title
+    : titleKey && i18n
+      ? i18n.global.t(titleKey, to.meta?.titleCount || 1)
+      : ''
   document.title = `${pageTitle} - ${siteName}`
   next()
 })

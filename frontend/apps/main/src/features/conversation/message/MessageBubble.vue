@@ -36,6 +36,12 @@
       <p v-else class="text-muted-foreground text-sm font-medium">
         {{ getFullName }}
       </p>
+      <span
+        v-if="senderRoleBadge"
+        class="rounded-[2px] border border-border bg-muted px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground whitespace-nowrap"
+      >
+        {{ senderRoleBadge }}
+      </span>
     </div>
 
     <!-- Message Bubble -->
@@ -95,7 +101,17 @@
 
             <!-- Message Content -->
             <div
-              v-if="message.meta?.wa_unsupported"
+              v-if="escrowCard"
+              class="mb-1"
+            >
+              <YxEscrowCard
+                :card-type="escrowCard.cardType"
+                :payload="escrowCard.payload"
+                :interactive="false"
+              />
+            </div>
+            <div
+              v-else-if="message.meta?.wa_unsupported"
               class="mb-1 text-muted-foreground italic text-sm"
             >
               {{ t('conversation.whatsapp.unsupportedMessage') }}
@@ -308,6 +324,7 @@ import ImageLightbox from '@/components/ImageLightbox.vue'
 import BubbleAttachmentPreview from '@main/features/conversation/message/attachment/BubbleAttachmentPreview.vue'
 import MessageEnvelope from './MessageEnvelope.vue'
 import CSATResponseDisplay from './CSATResponseDisplay.vue'
+import { YxEscrowCard, extractEscrowCard, getParticipantRoleMeta } from '@shared-ui/components/escrow'
 import api from '@main/api'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
 import { getMessageDeliveryStatus } from './messageDeliveryStatus.js'
@@ -433,8 +450,15 @@ const sanitizedContent = computed(() => {
 })
 
 const nonInlineAttachments = computed(() =>
-  props.message.attachments.filter((attachment) => attachment.disposition !== 'inline')
+  (props.message.attachments || []).filter((attachment) => attachment.disposition !== 'inline')
 )
+
+const escrowCard = computed(() => extractEscrowCard(props.message))
+const senderRoleBadge = computed(() => {
+  const role = props.message.meta?.yx_sender_role || props.message.sender_role
+  if (!role) return ''
+  return getParticipantRoleMeta(role).label
+})
 
 const bubbleClasses = computed(() => ({
   'bg-private': isOutgoing.value && props.message.private,

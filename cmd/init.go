@@ -28,6 +28,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/conversation/status"
 	"github.com/abhinavxd/libredesk/internal/csat"
 	customAttribute "github.com/abhinavxd/libredesk/internal/custom_attribute"
+	"github.com/abhinavxd/libredesk/internal/escrow"
 	"github.com/abhinavxd/libredesk/internal/helpcenter"
 	"github.com/abhinavxd/libredesk/internal/importer"
 	"github.com/abhinavxd/libredesk/internal/inbox"
@@ -1430,4 +1431,9 @@ func initProactive(db *sqlx.DB, i18n *i18n.I18n) *proactive.Manager {
 		log.Fatalf("error initializing proactive messages: %v", err)
 	}
 	return manager
+}
+
+// initEscrow wires the multi-party escrow & unified CS service.
+func initEscrow(db *sqlx.DB, wsHub *ws.Hub, aiMgr *ai.Manager) *escrow.Service {
+	return escrow.NewService(escrow.NewSQLStore(db), wsHub, aiMgr, initLogger("escrow"))
 }

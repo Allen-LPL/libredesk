@@ -5,6 +5,7 @@ import App from './App.vue'
 import api from './api/index.js'
 import { resolveLanguage } from './utils/language.js'
 import '@shared-ui/assets/styles/main.scss'
+import './styles/yx-theme.css'
 
 async function initWidget () {
     try {

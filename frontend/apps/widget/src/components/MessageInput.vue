@@ -123,7 +123,11 @@ const { startTyping, stopTyping } = useTypingIndicator((isTyping) => {
 })
 
 const initChatConversation = async (messageText) => {
-  const resp = await api.initChatConversation({ message: messageText, ...proactive.replyPayload() })
+  const payload = { message: messageText, ...proactive.replyPayload() }
+  if (widgetStore.contextLink) {
+    payload.context_link = widgetStore.contextLink
+  }
+  const resp = await api.initChatConversation(payload)
   const {
     conversation,
     session_token,

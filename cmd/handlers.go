@@ -348,6 +348,36 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.GET("/api/v1/public/help-centers/{slug}/search", rateLimit(handlePublicHelpCenterSearch, "public"))
 	g.POST("/api/v1/public/help-centers/{slug}/articles/{article_slug}/feedback", rateLimit(handleHelpCenterArticleFeedback, "public"))
 
+	// Public YX unified support & anti-fraud staff verification APIs.
+	g.GET("/api/v1/public/staff/verify", rateLimit(publicEscrowCORS(handlePublicStaffVerify), "public"))
+	g.OPTIONS("/api/v1/public/staff/verify", handleEscrowCORSOptions)
+	g.POST("/api/v1/public/escrow/session", rateLimit(publicEscrowCORS(handlePublicEscrowSession), "public"))
+	g.OPTIONS("/api/v1/public/escrow/session", handleEscrowCORSOptions)
+	g.GET("/api/v1/public/escrow/session/{uuid}", rateLimit(publicEscrowCORS(handlePublicGetEscrowSession), "public"))
+	g.OPTIONS("/api/v1/public/escrow/session/{uuid}", handleEscrowCORSOptions)
+	g.POST("/api/v1/public/escrow/session/{uuid}/messages", rateLimit(publicEscrowCORS(handlePublicEscrowSessionMessage), "public"))
+	g.OPTIONS("/api/v1/public/escrow/session/{uuid}/messages", handleEscrowCORSOptions)
+	g.POST("/api/v1/public/escrow/session/{uuid}/handoff", rateLimit(publicEscrowCORS(handlePublicEscrowSessionHandoff), "public"))
+	g.OPTIONS("/api/v1/public/escrow/session/{uuid}/handoff", handleEscrowCORSOptions)
+
+	// OpenAPI escrow room bootstrap (trade backend / checkout).
+	g.POST("/api/v1/open/escrow/rooms", escrowOpenAuth(handleOpenCreateEscrowRoom))
+	g.OPTIONS("/api/v1/open/escrow/rooms", handleEscrowCORSOptions)
+
+	// Authenticated escrow room operations, copilot, timeout alerts & staff management.
+	g.POST("/api/v1/conversations/{uuid}/handoff-escrow", auth(handleEscrowHandoff))
+	g.GET("/api/v1/conversations/{uuid}/escrow", auth(handleGetEscrowRoom))
+	g.PUT("/api/v1/conversations/{uuid}/escrow/stage", auth(handleAdvanceEscrowStage))
+	g.POST("/api/v1/conversations/{uuid}/escrow/cards", auth(handleSendEscrowCard))
+	g.POST("/api/v1/conversations/{uuid}/escrow/participants", auth(handleAddEscrowParticipant))
+	g.PUT("/api/v1/conversations/{uuid}/escrow/participants/{userId}/mute", auth(handleMuteEscrowParticipant))
+	g.DELETE("/api/v1/conversations/{uuid}/escrow/participants/{userId}", auth(handleRemoveEscrowParticipant))
+	g.PUT("/api/v1/conversations/{uuid}/escrow/transfer", auth(handleTransferEscrowRoom))
+	g.GET("/api/v1/conversations/{uuid}/escrow/copilot", auth(handleGetEscrowCopilot))
+	g.GET("/api/v1/escrow/alerts", auth(handleGetEscrowAlerts))
+	g.GET("/api/v1/escrow/staff", auth(handleListEscrowStaff))
+	g.POST("/api/v1/escrow/staff", auth(handleUpsertEscrowStaff))
+
 	// Custom attributes.
 	g.GET("/api/v1/custom-attributes", auth(handleGetCustomAttributes))
 	g.POST("/api/v1/custom-attributes", perm(handleCreateCustomAttribute, "custom_attributes:manage"))
@@ -430,6 +460,9 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.GET("/contacts/{all:*}", authPage(serveIndexPage))
 	g.GET("/reports/{all:*}", authPage(serveIndexPage))
 	g.GET("/account/{all:*}", authPage(serveIndexPage))
+	g.GET("/escrow-alerts", authPage(serveIndexPage))
+	g.GET("/escrow-alerts/{all:*}", authPage(serveIndexPage))
+	g.GET("/settings/{all:*}", authPage(serveIndexPage))
 	g.GET("/reset-password", notAuthPage(serveIndexPage))
 	g.GET("/set-password", notAuthPage(serveIndexPage))
 

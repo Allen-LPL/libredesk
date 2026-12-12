@@ -13,6 +13,14 @@ export const WS_EVENT = {
   JOINED: 'joined',
   PONG: 'pong',
   CONVERSATION_UPDATE: 'conversation_update',
+  ESCROW_MESSAGE: 'escrow_message',
+  ESCROW_CARD: 'escrow_card',
+  ESCROW_CARD_COLON: 'escrow:card',
+  ESCROW_STAGE_UPDATE: 'escrow_stage_update',
+  ESCROW_STAGE_UPDATED_COLON: 'escrow:stage_updated',
+  ESCROW_PARTICIPANT_UPDATE: 'escrow_participant_update',
+  ESCROW_PARTICIPANT_CHANGED_COLON: 'escrow:participant_changed',
+  ESCROW_HANDOFF: 'escrow_handoff',
 }
 
 // sync retries ~5 min (100 × 3s); WS reconnects every 2s up to ~5 min (150 attempts).
@@ -136,7 +144,32 @@ export class WidgetWebSocketClient {
           if (data.data) {
             chatStore.updateCurrentConversation(data.data)
           }
-        }
+        },
+        [WS_EVENT.ESCROW_CARD]: () => this.handleEscrowMessagePush(data, chatStore),
+        [WS_EVENT.ESCROW_CARD_COLON]: () => this.handleEscrowMessagePush(data, chatStore),
+        [WS_EVENT.ESCROW_MESSAGE]: () => this.handleEscrowMessagePush(data, chatStore),
+        [WS_EVENT.ESCROW_HANDOFF]: () => {
+          if (data.data?.mode) useWidgetStore().setEscrowMode(data.data.mode)
+          this.handleEscrowMessagePush(data, chatStore)
+        },
+        [WS_EVENT.ESCROW_STAGE_UPDATE]: () => {
+          if (data.data?.audit_message) {
+            this.handleEscrowMessagePush({ ...data, data: { message: data.data.audit_message } }, chatStore)
+          }
+          if (data.data?.eval_card_message) {
+            this.handleEscrowMessagePush({ ...data, data: { message: data.data.eval_card_message } }, chatStore)
+          }
+        },
+        [WS_EVENT.ESCROW_STAGE_UPDATED_COLON]: () => {
+          if (data.data?.audit_message) {
+            this.handleEscrowMessagePush({ ...data, data: { message: data.data.audit_message } }, chatStore)
+          }
+          if (data.data?.eval_card_message) {
+            this.handleEscrowMessagePush({ ...data, data: { message: data.data.eval_card_message } }, chatStore)
+          }
+        },
+        [WS_EVENT.ESCROW_PARTICIPANT_UPDATE]: () => {},
+        [WS_EVENT.ESCROW_PARTICIPANT_CHANGED_COLON]: () => {}
       }
       const handler = handlers[data.type]
       if (handler) {
@@ -147,6 +180,31 @@ export class WidgetWebSocketClient {
     } catch (error) {
       console.error('Widget message handling error:', error)
     }
+  }
+
+  handleEscrowMessagePush (frame, chatStore) {
+    const raw = frame?.data?.message
+    const uuid = frame?.conversation_uuid || raw?.conversation_uuid || frame?.data?.conversation_uuid
+    if (!uuid || !raw) return
+    let parsedMeta = raw.meta
+    if (typeof parsedMeta === 'string') {
+      try { parsedMeta = JSON.parse(parsedMeta) } catch { parsedMeta = {} }
+    }
+    chatStore.addMessageToConversation(uuid, {
+      ...raw,
+      conversation_uuid: uuid,
+      content_type: raw.content_type || 'text',
+      attachments: Array.isArray(raw.attachments) ? raw.attachments : [],
+      meta: parsedMeta || {},
+      created_at: raw.created_at || new Date().toISOString(),
+      author: raw.author || {
+        id: raw.sender_id || 0,
+        type: raw.sender_type === 'contact' ? 'contact' : 'agent',
+        first_name: raw.sender_name || '官方担保专员',
+        last_name: '',
+        avatar_url: ''
+      }
+    })
   }
 
   handleError (event) {

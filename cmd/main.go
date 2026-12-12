@@ -26,6 +26,7 @@ import (
 	"github.com/abhinavxd/libredesk/internal/colorlog"
 	"github.com/abhinavxd/libredesk/internal/csat"
 	customAttribute "github.com/abhinavxd/libredesk/internal/custom_attribute"
+	"github.com/abhinavxd/libredesk/internal/escrow"
 	"github.com/abhinavxd/libredesk/internal/inbox/channel/livechat/proactive"
 	"github.com/abhinavxd/libredesk/internal/macro"
 	notifier "github.com/abhinavxd/libredesk/internal/notification"
@@ -127,6 +128,7 @@ type App struct {
 	view               *view.Manager
 	ai                 *ai.Manager
 	aiAgent            *aiagent.Manager
+	escrow             *escrow.Service
 	helpcenter         *helpcenter.Manager
 	search             *search.Manager
 	activityLog        *activitylog.Manager
@@ -354,6 +356,7 @@ func main() {
 		macro:            initMacro(db, i18n),
 		ai:               ai,
 		aiAgent:          aiAgent,
+		escrow:           initEscrow(db, wsHub, ai),
 		helpcenter:       helpCenter,
 		importer:         initImporter(i18n),
 		webhook:          webhook,

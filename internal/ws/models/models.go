@@ -15,7 +15,22 @@ const (
 	MessageTypeTyping                = "typing"
 	MessageTypeListSubscribeReplace  = "list_subscribe_replace"
 	MessageTypeAgentAvailability     = "agent_availability_update"
+
+	// Multi-party escrow room event types.
+	MessageTypeEscrowMessage     = "escrow_message"
+	MessageTypeEscrowCard        = "escrow_card"
+	MessageTypeEscrowStageUpdate = "escrow_stage_update"
+	MessageTypeEscrowParticipant = "escrow_participant_update"
+	MessageTypeEscrowReadReceipt = "escrow_read_receipt"
+	MessageTypeEscrowHandoff     = "escrow_handoff"
 )
+
+// Event represents a structured real-time event fanned out to multi-party room participants.
+type Event struct {
+	Type             string `json:"type"`
+	ConversationUUID string `json:"conversation_uuid,omitempty"`
+	Data             any    `json:"data"`
+}
 
 // WSMessage represents a WS message.
 type WSMessage struct {

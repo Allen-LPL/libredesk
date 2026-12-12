@@ -3,8 +3,20 @@ import { useNotificationStore } from './stores/notification'
 import { useUsersStore } from './stores/users'
 import { useUserStore } from './stores/user'
 import { useConnectionStore } from './stores/connection'
+import { useEscrowStore } from './stores/escrow'
 import { WS_EVENT, WS_EPHEMERAL_TYPES } from './constants/websocket'
 import { playNotificationSound } from '@shared-ui/composables/useNotificationSound'
+
+function notifyHighPriorityEscrow(title, body, tag) {
+  playNotificationSound()
+  if (typeof window === 'undefined' || typeof window.Notification === 'undefined') return
+  if (window.Notification.permission !== 'granted') return
+  try {
+    new window.Notification(title, { body, tag })
+  } catch {
+    // Ignore browser notification errors in restricted contexts.
+  }
+}
 
 export class WebSocketClient {
   constructor() {
@@ -23,6 +35,7 @@ export class WebSocketClient {
     this.usersStore = useUsersStore()
     this.userStore = useUserStore()
     this.connectionStore = useConnectionStore()
+    this.escrowStore = null
     this.messageQueue = []
     this.maxQueueSize = 50
     this.queueTimeoutMs = 30000
@@ -74,6 +87,17 @@ export class WebSocketClient {
       if (openUUID) this.subscribeToConversation(openUUID)
       this.convStore.refreshMessagesAfterReconnect()
     }
+  }
+
+  getEscrowStore () {
+    if (!this.escrowStore) {
+      try {
+        this.escrowStore = useEscrowStore()
+      } catch {
+        return null
+      }
+    }
+    return this.escrowStore
   }
 
   handleMessage (event) {
@@ -148,6 +172,18 @@ export class WebSocketClient {
         },
         [WS_EVENT.AGENT_AVAILABILITY_UPDATE]: () =>
           this.usersStore.setAvailability(data.data.agent_id, data.data.availability_status),
+        [WS_EVENT.ESCROW_CARD]: () => this.handleEscrowCardEvent(data),
+        [WS_EVENT.ESCROW_CARD_COLON]: () => this.handleEscrowCardEvent(data),
+        [WS_EVENT.ESCROW_STAGE_UPDATE]: () => this.handleEscrowStageEvent(data),
+        [WS_EVENT.ESCROW_STAGE_UPDATED_COLON]: () => this.handleEscrowStageEvent(data),
+        [WS_EVENT.ESCROW_PARTICIPANT_UPDATE]: () => this.handleEscrowParticipantEvent(data),
+        [WS_EVENT.ESCROW_PARTICIPANT_CHANGED_COLON]: () => this.handleEscrowParticipantEvent(data),
+        [WS_EVENT.ESCROW_HANDOFF]: () => this.handleEscrowHandoffEvent(data),
+        [WS_EVENT.ESCROW_MESSAGE]: () => this.handleEscrowMessageEvent(data),
+        [WS_EVENT.ESCROW_READ_RECEIPT]: () => {
+          const uuid = data.conversation_uuid || data.data?.conversation_uuid
+          if (uuid && data.data) this.convStore.applyConversationRead({ conversation_uuid: uuid, ...data.data })
+        }
       }
 
       const handler = handlers[data.type]
@@ -158,6 +194,82 @@ export class WebSocketClient {
       }
     } catch (error) {
       console.error('Message handling error:', error)
+    }
+  }
+
+  resolveEscrowUUID (frame) {
+    return (
+      frame?.conversation_uuid ||
+      frame?.data?.conversation_uuid ||
+      frame?.data?.message?.conversation_uuid ||
+      frame?.data?.room?.conversation_uuid ||
+      ''
+    )
+  }
+
+  handleEscrowCardEvent (frame) {
+    const uuid = this.resolveEscrowUUID(frame)
+    const payload = frame?.data || {}
+    const escrowStore = this.getEscrowStore()
+    escrowStore?.applyCardEvent(uuid, payload)
+    if (payload.message) {
+      this.convStore.pushEscrowMessage?.(uuid, payload.message)
+    }
+    const cardType = payload.card_type || payload.message?.meta?.yx_card_type || ''
+    if (['yx_order_card', 'yx_contract_card', 'yx_handoff_summary'].includes(cardType)) {
+      notifyHighPriorityEscrow(
+        '担保交易新卡片',
+        payload.message?.content || `收到交易卡片 (${cardType})`,
+        `escrow-card-${uuid}`
+      )
+    }
+  }
+
+  handleEscrowStageEvent (frame) {
+    const uuid = this.resolveEscrowUUID(frame)
+    const payload = frame?.data || {}
+    const escrowStore = this.getEscrowStore()
+    escrowStore?.applyStageUpdatedEvent(uuid, payload)
+    if (payload.audit_message) {
+      this.convStore.pushEscrowMessage?.(uuid, payload.audit_message)
+    }
+    if (payload.eval_card_message) {
+      this.convStore.pushEscrowMessage?.(uuid, payload.eval_card_message)
+    }
+    notifyHighPriorityEscrow(
+      '担保阶段已推进',
+      `订单 ${payload.room?.order_no || ''} 已进入「${payload.stage_label || payload.stage || ''}」阶段`,
+      `escrow-stage-${uuid}`
+    )
+  }
+
+  handleEscrowParticipantEvent (frame) {
+    const uuid = this.resolveEscrowUUID(frame)
+    const payload = frame?.data || {}
+    const escrowStore = this.getEscrowStore()
+    escrowStore?.applyParticipantChangedEvent(uuid, payload)
+  }
+
+  handleEscrowHandoffEvent (frame) {
+    const uuid = this.resolveEscrowUUID(frame)
+    const payload = frame?.data || {}
+    const escrowStore = this.getEscrowStore()
+    escrowStore?.applyHandoffEvent(uuid, payload)
+    if (payload.message) {
+      this.convStore.pushEscrowMessage?.(uuid, payload.message)
+    }
+    notifyHighPriorityEscrow(
+      'AI 交接人工担保通知',
+      payload.handoff_card?.summary || '买家已转接真人专服 / 3人担保群',
+      `escrow-handoff-${uuid}`
+    )
+  }
+
+  handleEscrowMessageEvent (frame) {
+    const uuid = this.resolveEscrowUUID(frame)
+    const payload = frame?.data || {}
+    if (payload.message) {
+      this.convStore.pushEscrowMessage?.(uuid, payload.message)
     }
   }
 

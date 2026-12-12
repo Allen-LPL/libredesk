@@ -2,6 +2,7 @@
 package ws
 
 import (
+	"encoding/json"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -250,6 +251,99 @@ func (h *Hub) BroadcastMessage(msg models.BroadcastMessage) {
 			client.SendMessage(msg.Data, websocket.TextMessage)
 		}
 	}
+}
+
+// BroadcastToParticipants fans out a structured room event to all active WebSocket
+// clients belonging to the given participant user IDs (deduplicated). Unlike
+// BroadcastMessage, an empty userIDs slice is a safe no-op.
+func (h *Hub) BroadcastToParticipants(userIDs []int, event models.Event) int {
+	if len(userIDs) == 0 {
+		return 0
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		if h.lo != nil {
+			h.lo.Error("error marshalling participant WS event", "type", event.Type, "error", err)
+		}
+		return 0
+	}
+
+	seenUsers := make(map[int]struct{}, len(userIDs))
+	targets := make([]*Client, 0, len(userIDs))
+
+	h.clientsMutex.RLock()
+	for _, userID := range userIDs {
+		if userID <= 0 {
+			continue
+		}
+		if _, dup := seenUsers[userID]; dup {
+			continue
+		}
+		seenUsers[userID] = struct{}{}
+		targets = append(targets, h.clients[userID]...)
+	}
+	h.clientsMutex.RUnlock()
+
+	for _, c := range targets {
+		c.SendMessage(payload, websocket.TextMessage)
+	}
+	return len(targets)
+}
+
+// BroadcastToRoom fans out a structured room event to the union of active
+// conversation subscribers and explicit participant user IDs without sending
+// duplicate frames to a client present in both sets.
+func (h *Hub) BroadcastToRoom(conversationUUID string, participantUserIDs []int, event models.Event) int {
+	if event.ConversationUUID == "" {
+		event.ConversationUUID = conversationUUID
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		if h.lo != nil {
+			h.lo.Error("error marshalling room WS event", "type", event.Type, "conversation_uuid", conversationUUID, "error", err)
+		}
+		return 0
+	}
+
+	seen := make(map[*Client]struct{}, len(participantUserIDs)+4)
+	if conversationUUID != "" {
+		for _, c := range h.ListSubscribers(conversationUUID) {
+			seen[c] = struct{}{}
+		}
+	}
+
+	if len(participantUserIDs) > 0 {
+		h.clientsMutex.RLock()
+		for _, userID := range participantUserIDs {
+			if userID <= 0 {
+				continue
+			}
+			for _, c := range h.clients[userID] {
+				seen[c] = struct{}{}
+			}
+		}
+		h.clientsMutex.RUnlock()
+	}
+
+	if len(seen) == 0 {
+		return 0
+	}
+
+	for c := range seen {
+		c.SendMessage(payload, websocket.TextMessage)
+	}
+	return len(seen)
+}
+
+// ParticipantOnlineStatus reports which user IDs currently have at least one active WS connection.
+func (h *Hub) ParticipantOnlineStatus(userIDs []int) map[int]bool {
+	status := make(map[int]bool, len(userIDs))
+	h.clientsMutex.RLock()
+	defer h.clientsMutex.RUnlock()
+	for _, id := range userIDs {
+		status[id] = len(h.clients[id]) > 0
+	}
+	return status
 }
 
 func (h *Hub) BroadcastTypingToConversation(conversationUUID string, typingMsg models.TypingMessage) {

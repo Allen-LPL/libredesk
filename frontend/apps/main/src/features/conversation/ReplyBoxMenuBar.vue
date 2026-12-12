@@ -111,6 +111,42 @@
         </TooltipTrigger>
         <TooltipContent>{{ $t('replyBox.generateReply') }}</TooltipContent>
       </Tooltip>
+      <DropdownMenu>
+        <Tooltip>
+          <TooltipTrigger as-child>
+            <DropdownMenuTrigger as-child>
+              <Toggle
+                :class="ICON_BUTTON_CLASS"
+                variant="outline"
+                :pressed="false"
+                aria-label="发送担保交易卡片"
+              >
+                <LayoutGrid class="h-4 w-4" />
+              </Toggle>
+            </DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent>发送担保交易卡片</TooltipContent>
+        </Tooltip>
+        <DropdownMenuContent align="start">
+          <DropdownMenuLabel>担保交易结构化卡片</DropdownMenuLabel>
+          <DropdownMenuItem @click="openEscrowCard('yx_order_card')">
+            <ShieldCheck class="mr-2 h-4 w-4 text-[#FF5A1F]" />
+            推送担保订单卡
+          </DropdownMenuItem>
+          <DropdownMenuItem @click="openEscrowCard('yx_product_card')">
+            <Package class="mr-2 h-4 w-4 text-[#C9974D]" />
+            推送商品资产卡
+          </DropdownMenuItem>
+          <DropdownMenuItem @click="openEscrowCard('yx_contract_card')">
+            <FileSignature class="mr-2 h-4 w-4 text-[#C9974D]" />
+            推送法大大合同卡
+          </DropdownMenuItem>
+          <DropdownMenuItem @click="openEscrowCard('yx_eval_card')">
+            <Star class="mr-2 h-4 w-4 text-[#10B981]" />
+            推送服务评价卡
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </div>
     <div class="ml-auto flex items-center rounded-md shadow-sm">
       <Button
@@ -155,7 +191,19 @@ import { onClickOutside } from '@vueuse/core'
 import { Button } from '@shared-ui/components/ui/button'
 import { Toggle } from '@shared-ui/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
-import { Paperclip, Smile, Zap, ChevronDownIcon, Sparkles, Loader2 } from 'lucide-vue-next'
+import {
+  Paperclip,
+  Smile,
+  Zap,
+  ChevronDownIcon,
+  Sparkles,
+  Loader2,
+  LayoutGrid,
+  ShieldCheck,
+  Package,
+  FileSignature,
+  Star
+} from 'lucide-vue-next'
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -236,6 +284,11 @@ const openMacroPicker = () => {
 
 const openTemplatePicker = () => {
   emitter.emit(EMITTER_EVENTS.WHATSAPP_TEMPLATE_PICKER_OPEN)
+}
+
+const openEscrowCard = (cardType) => {
+  emitter.emit(EMITTER_EVENTS.OPEN_ESCROW_SIDEBAR_TAB)
+  emitter.emit(EMITTER_EVENTS.OPEN_ESCROW_CARD_PICKER, cardType)
 }
 
 function onSelectEmoji(emoji) {

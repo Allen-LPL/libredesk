@@ -25,7 +25,7 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useStorage } from '@vueuse/core'
-import { Inbox, Shield, FileLineChart, BookUser } from 'lucide-vue-next'
+import { Inbox, Shield, FileLineChart, BookUser, AlertTriangle, BadgeCheck } from 'lucide-vue-next'
 import { SidebarMenuButton, SidebarMenuItem } from '@shared-ui/components/ui/sidebar'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@shared-ui/components/ui/tooltip'
 import { useIsMobile } from '@shared-ui/composables'
@@ -66,6 +66,22 @@ const items = computed(() =>
       to: { name: 'contacts' },
       isActive: route.path.startsWith('/contacts'),
       show: userStore.can('contacts:read_all')
+    },
+    {
+      key: 'escrow-alerts',
+      icon: AlertTriangle,
+      label: '担保超时预警',
+      to: { name: 'escrow-alerts' },
+      isActive: route.path.startsWith('/escrow-alerts'),
+      show: true
+    },
+    {
+      key: 'escrow-staff',
+      icon: BadgeCheck,
+      label: '官方工号管理',
+      to: { name: 'escrow-staff' },
+      isActive: route.path.startsWith('/settings/escrow-staff'),
+      show: true
     },
     {
       key: 'reports',

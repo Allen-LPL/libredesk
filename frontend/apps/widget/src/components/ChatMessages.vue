@@ -50,9 +50,21 @@
             />
 
             <div
+              v-else-if="getEscrowCard(message)"
+              class="max-w-[92%]"
+            >
+              <YxEscrowCard
+                :card-type="getEscrowCard(message).cardType"
+                :payload="getEscrowCard(message).payload"
+                :theme="widgetStore.resolvedTheme"
+                @submit-eval="handleEvalSubmitted(message, $event)"
+              />
+            </div>
+
+            <div
               v-else
               :class="[
-                'max-w-[85%] px-4 py-3 rounded-2xl text-sm leading-5 break-words transition-colors duration-200',
+                'max-w-[85%] px-3.5 py-2.5 rounded-[6px] text-sm leading-5 break-words transition-colors duration-200',
                 message.author.type === 'contact' || message.author.type === 'visitor'
                   ? [
                       'text-primary-foreground',
@@ -193,6 +205,7 @@ import CSATMessageBubble from './CSATMessageBubble.vue'
 import PreChatForm from './PreChatForm.vue'
 import ReplyButtons from './ReplyButtons.vue'
 import CitedMessageContent from './CitedMessageContent.vue'
+import { YxEscrowCard, extractEscrowCard } from '@shared-ui/components/escrow'
 import { TypingIndicator } from '@shared-ui/components/TypingIndicator'
 import { Spinner } from '@shared-ui/components/ui/spinner'
 import { containsQuoteMarkers } from '@shared-ui/utils/quotedContent.js'
@@ -210,7 +223,7 @@ const props = defineProps({
     default: false
   }
 })
-const emit = defineEmits(['suggested-reply', 'handoff-form-submit'])
+const emit = defineEmits(['suggested-reply', 'handoff-form-submit', 'submit-eval'])
 
 const widgetStore = useWidgetStore()
 const chatStore = useChatStore()
@@ -236,9 +249,16 @@ const config = computed(() => widgetStore.config)
 const isTyping = computed(() => chatStore.isTyping)
 const isLoadingConversation = computed(() => chatStore.isLoadingConversation)
 const GROUP_WINDOW_MS = 60_000
+const getEscrowCard = (message) => extractEscrowCard(message)
+
+const handleEvalSubmitted = (message, evalPayload) => {
+  emit('submit-eval', { message, evalPayload })
+}
+
 const canGroup = (a, b) => {
   if (!a || !b) return false
   if (a.meta?.is_csat || b.meta?.is_csat) return false
+  if (extractEscrowCard(a) || extractEscrowCard(b)) return false
   if (a.status === 'failed' || b.status === 'failed') return false
   if (!a.author?.id || a.author.id !== b.author?.id) return false
   const aBucket = Math.floor(new Date(a.created_at).getTime() / GROUP_WINDOW_MS)

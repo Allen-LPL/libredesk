@@ -2,6 +2,7 @@ package ws
 
 import (
 	"bytes"
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -190,4 +191,104 @@ func offlineTestHub() (*Hub, *fakeUserStore) {
 	h := NewHub(&lo, store)
 	h.offlineGrace = 20 * time.Millisecond
 	return h, store
+}
+
+func TestBroadcastToParticipantsMultiPartyFanOut(t *testing.T) {
+	lo := logf.New(logf.Opts{})
+	h := NewHub(&lo, nil)
+
+	newClient := func(id int) *Client {
+		c := &Client{ID: id, Hub: h, Send: make(chan models.WSMessage, 4)}
+		h.AddClient(c)
+		return c
+	}
+
+	buyerTab1 := newClient(101)
+	buyerTab2 := newClient(101)
+	seller := newClient(102)
+	agent := newClient(103)
+	supervisor := newClient(104)
+	outsider := newClient(999)
+
+	// Empty participant slice must be a no-op (never broadcast globally).
+	if n := h.BroadcastToParticipants(nil, models.Event{Type: models.MessageTypeEscrowMessage, Data: "noop"}); n != 0 {
+		t.Fatalf("expected 0 deliveries for empty userIDs, got %d", n)
+	}
+	if len(outsider.Send) != 0 {
+		t.Fatal("outsider should not receive empty participant broadcast")
+	}
+
+	ev := models.Event{
+		Type:             models.MessageTypeEscrowStageUpdate,
+		ConversationUUID: "conv-escrow-1",
+		Data:             map[string]any{"stage": 2, "stage_label": "验号"},
+	}
+
+	// Include duplicate userIDs (101, 103) to verify deduplication.
+	delivered := h.BroadcastToParticipants([]int{101, 102, 103, 104, 101, 103}, ev)
+	if delivered != 5 {
+		t.Fatalf("expected 5 client deliveries (4 users, 5 tabs), got %d", delivered)
+	}
+
+	for name, c := range map[string]*Client{
+		"buyerTab1":  buyerTab1,
+		"buyerTab2":  buyerTab2,
+		"seller":     seller,
+		"agent":      agent,
+		"supervisor": supervisor,
+	} {
+		if len(c.Send) != 1 {
+			t.Fatalf("%s expected 1 message, got %d", name, len(c.Send))
+		}
+		raw := <-c.Send
+		var got models.Event
+		if err := json.Unmarshal(raw.Data, &got); err != nil {
+			t.Fatalf("%s failed to unmarshal WS event: %v", name, err)
+		}
+		if got.Type != models.MessageTypeEscrowStageUpdate || got.ConversationUUID != "conv-escrow-1" {
+			t.Fatalf("%s unexpected event: %+v", name, got)
+		}
+	}
+
+	if len(outsider.Send) != 0 {
+		t.Fatal("outsider should not receive escrow room broadcast")
+	}
+}
+
+func TestBroadcastToRoomDeduplicatesParticipantsAndSubscribers(t *testing.T) {
+	lo := logf.New(logf.Opts{})
+	h := NewHub(&lo, nil)
+
+	agent := &Client{ID: 10, Hub: h, Send: make(chan models.WSMessage, 4)}
+	observer := &Client{ID: 11, Hub: h, Send: make(chan models.WSMessage, 4)}
+	buyer := &Client{ID: 20, Hub: h, Send: make(chan models.WSMessage, 4)}
+	h.AddClient(agent)
+	h.AddClient(observer)
+	h.AddClient(buyer)
+
+	// Both agent and observer subscribe to the open conversation; agent and buyer are participants.
+	h.SubscribeOpenConv(agent, "room-uuid-42")
+	h.SubscribeOpenConv(observer, "room-uuid-42")
+
+	delivered := h.BroadcastToRoom("room-uuid-42", []int{10, 20}, models.Event{
+		Type: models.MessageTypeEscrowCard,
+		Data: map[string]any{"card_type": "yx_order_card"},
+	})
+	if delivered != 3 {
+		t.Fatalf("expected 3 unique client deliveries, got %d", delivered)
+	}
+	if len(agent.Send) != 1 {
+		t.Fatalf("agent should receive exactly 1 deduplicated event, got %d", len(agent.Send))
+	}
+	if len(observer.Send) != 1 {
+		t.Fatalf("observer subscriber should receive 1 event, got %d", len(observer.Send))
+	}
+	if len(buyer.Send) != 1 {
+		t.Fatalf("buyer participant should receive 1 event, got %d", len(buyer.Send))
+	}
+
+	status := h.ParticipantOnlineStatus([]int{10, 20, 999})
+	if !status[10] || !status[20] || status[999] {
+		t.Fatalf("unexpected online status map: %+v", status)
+	}
 }

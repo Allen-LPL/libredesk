@@ -1,6 +1,10 @@
 <template>
   <!-- Set fixed width only when not in fullscreen. -->
-  <div class="flex flex-col h-full" :class="{ 'max-h-[600px]': !isFullscreen }">
+  <div
+    class="flex flex-col h-full"
+    :class="{ 'max-h-[600px]': !isFullscreen }"
+    @paste="handleContainerImagePaste"
+  >
     <!-- Message type toggle -->
     <div
       class="flex items-center justify-between"
@@ -481,6 +485,25 @@ const handleFileUpload = (event) => {
 
 const handleFilesDropped = (files) => {
   emit('filesDropped', files)
+}
+
+const handleContainerImagePaste = (event) => {
+  if (event.defaultPrevented) return
+  const clipboard = event.clipboardData
+  if (!clipboard) return
+  const types = Array.from(clipboard.types || [])
+  if (types.includes('text/html')) return
+  const imageFiles = []
+  for (const item of clipboard.items || []) {
+    if (item.kind === 'file' && String(item.type || '').startsWith('image/')) {
+      const file = item.getAsFile()
+      if (file) imageFiles.push(file)
+    }
+  }
+  if (imageFiles.length > 0) {
+    event.preventDefault()
+    emit('filesDropped', imageFiles)
+  }
 }
 
 const handleOnFileDelete = (uuid) => {

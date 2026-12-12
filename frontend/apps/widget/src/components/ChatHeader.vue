@@ -1,18 +1,38 @@
 <template>
-  <div class="flex items-center p-2 border-b border-border bg-background gap-3 relative">
-    <div class="flex items-center gap-2 justify-start">
+  <div class="yx-widget-header flex items-center p-2 border-b border-border bg-background gap-2 relative">
+    <div class="flex items-center gap-2 justify-start min-w-0">
       <Button
         type="button"
         @click="$emit('goBack')"
         variant="ghost"
         size="sm"
+        class="shrink-0 rounded-[4px]"
         :aria-label="$t('globals.messages.goBack')"
       >
-        <ArrowLeft />
+        <ArrowLeft class="size-4" />
       </Button>
       <ChatTitle />
     </div>
-    <div class="flex items-center gap-2 ml-auto">
+    <div class="flex items-center gap-1.5 ml-auto shrink-0">
+      <span
+        v-if="widgetStore.escrowMode === 'escrow' || widgetStore.escrowMode === 'human'"
+        class="inline-flex items-center gap-1 rounded-[2px] border border-[#10B981]/30 bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#10B981] whitespace-nowrap"
+      >
+        <ShieldCheck class="size-3" aria-hidden="true" />
+        {{ widgetStore.escrowMode === 'escrow' ? '3人担保群' : '真人专服' }}
+      </span>
+      <Button
+        v-else
+        type="button"
+        size="sm"
+        class="h-7 rounded-[4px] bg-[#FF5A1F] px-2.5 text-[11px] font-semibold text-white hover:bg-[#E64810] whitespace-nowrap"
+        :disabled="handoffLoading"
+        @click="$emit('handoffEscrow')"
+      >
+        <Loader2 v-if="handoffLoading" class="mr-1 size-3 animate-spin" aria-hidden="true" />
+        <Headset v-else class="mr-1 size-3" aria-hidden="true" />
+        转接真人 / 担保群
+      </Button>
       <DropdownMenu v-if="!widgetStore.isMobileFullScreen || canDownloadTranscript">
         <DropdownMenuTrigger as-child>
           <Button type="button" variant="ghost" size="sm" :aria-label="$t('globals.terms.more')">
@@ -45,7 +65,7 @@
 
 <script setup>
 import { Button } from '@shared-ui/components/ui/button'
-import { ArrowLeft, Ellipsis, Maximize2, Minimize2, Download } from 'lucide-vue-next'
+import { ArrowLeft, Ellipsis, Maximize2, Minimize2, Download, Headset, Loader2, ShieldCheck } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import {
   DropdownMenu,
@@ -68,7 +88,14 @@ const canDownloadTranscript = computed(
   () => widgetStore.config.features?.transcript && !!chatStore.currentConversation?.uuid
 )
 
-const emit = defineEmits(['goBack', 'error'])
+defineProps({
+  handoffLoading: {
+    type: Boolean,
+    default: false
+  }
+})
+
+const emit = defineEmits(['goBack', 'error', 'handoffEscrow'])
 const downloadTranscript = async () => {
   if (downloading.value) return
   downloading.value = true

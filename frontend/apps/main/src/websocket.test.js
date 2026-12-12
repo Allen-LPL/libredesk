@@ -3,17 +3,25 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WebSocketClient } from './websocket'
 import { WS_EVENT } from '@main/constants/websocket'
 
-const { conversationStore, connectionStore } = vi.hoisted(() => ({
+const { conversationStore, connectionStore, escrowStore } = vi.hoisted(() => ({
   conversationStore: {
     conversations: { data: [{ uuid: 'conversation-a' }] },
     conversation: { data: { uuid: 'conversation-a' } },
-    refreshMessagesAfterReconnect: vi.fn()
+    refreshMessagesAfterReconnect: vi.fn(),
+    pushEscrowMessage: vi.fn()
   },
-  connectionStore: { setConnecting: vi.fn(), setConnectionFailed: vi.fn() }
+  connectionStore: { setConnecting: vi.fn(), setConnectionFailed: vi.fn() },
+  escrowStore: {
+    applyCardEvent: vi.fn(),
+    applyStageUpdatedEvent: vi.fn(),
+    applyParticipantChangedEvent: vi.fn(),
+    applyHandoffEvent: vi.fn()
+  }
 }))
 
 vi.mock('@main/stores/conversation', () => ({ useConversationStore: () => conversationStore }))
 vi.mock('@main/stores/connection', () => ({ useConnectionStore: () => connectionStore }))
+vi.mock('@main/stores/escrow', () => ({ useEscrowStore: () => escrowStore }))
 vi.mock('@main/stores/notification', () => ({ useNotificationStore: () => ({}) }))
 vi.mock('@main/stores/users', () => ({ useUsersStore: () => ({}) }))
 vi.mock('@main/stores/user', () => ({ useUserStore: () => ({}) }))
@@ -127,5 +135,72 @@ describe('websocket reconnect timers', () => {
     expect(conversationStore.refreshMessagesAfterReconnect).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1000)
     expect(sockets).toHaveLength(3)
+  })
+})
+
+describe('escrow realtime websocket events', () => {
+  it('updates escrow store and pushes card messages on escrow_card and escrow:stage_updated', () => {
+    const client = new WebSocketClient()
+    client.init()
+    const socket = sockets[0]
+    socket.emit('open')
+
+    socket.listeners.message({
+      target: socket,
+      data: JSON.stringify({
+        type: WS_EVENT.ESCROW_CARD,
+        conversation_uuid: 'conversation-a',
+        data: {
+          card_type: 'yx_order_card',
+          message: { uuid: 'msg-card-1', content: '[担保订单卡]' }
+        }
+      })
+    })
+
+    expect(escrowStore.applyCardEvent).toHaveBeenCalledWith('conversation-a', {
+      card_type: 'yx_order_card',
+      message: { uuid: 'msg-card-1', content: '[担保订单卡]' }
+    })
+    expect(conversationStore.pushEscrowMessage).toHaveBeenCalledWith('conversation-a', {
+      uuid: 'msg-card-1',
+      content: '[担保订单卡]'
+    })
+
+    socket.listeners.message({
+      target: socket,
+      data: JSON.stringify({
+        type: WS_EVENT.ESCROW_STAGE_UPDATED_COLON,
+        conversation_uuid: 'conversation-a',
+        data: {
+          stage: 3,
+          stage_label: '换绑',
+          audit_message: { uuid: 'msg-audit-1', content: '进入换绑阶段' }
+        }
+      })
+    })
+
+    expect(escrowStore.applyStageUpdatedEvent).toHaveBeenCalledWith('conversation-a', {
+      stage: 3,
+      stage_label: '换绑',
+      audit_message: { uuid: 'msg-audit-1', content: '进入换绑阶段' }
+    })
+    expect(conversationStore.pushEscrowMessage).toHaveBeenCalledWith('conversation-a', {
+      uuid: 'msg-audit-1',
+      content: '进入换绑阶段'
+    })
+
+    socket.listeners.message({
+      target: socket,
+      data: JSON.stringify({
+        type: WS_EVENT.ESCROW_PARTICIPANT_CHANGED_COLON,
+        conversation_uuid: 'conversation-a',
+        data: { action: 'joined', participants: [{ user_id: 9, role: 'seller' }] }
+      })
+    })
+
+    expect(escrowStore.applyParticipantChangedEvent).toHaveBeenCalledWith('conversation-a', {
+      action: 'joined',
+      participants: [{ user_id: 9, role: 'seller' }]
+    })
   })
 })

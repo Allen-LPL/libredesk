@@ -148,13 +148,15 @@ export function useInlineImageUpload ({
 
         // Rich-content pastes (Google Docs, Word, web pages) carry text/html
         // alongside any image data. Let ProseMirror handle so we don't strip
-        // the text.
+        // the text. Screenshot pastes with image/* items (and no text/html)
+        // should still be captured even when a plain-text filename is present.
         const types = Array.from(data.types || [])
-        if (types.includes('text/html') || types.includes('text/plain')) return false
+        if (types.includes('text/html')) return false
 
         const filesFromItems = []
         for (const item of data.items || []) {
             if (item.kind !== 'file') continue
+            if (types.includes('text/plain') && !String(item.type || '').startsWith('image/')) continue
             const file = item.getAsFile()
             if (file) filesFromItems.push(file)
         }

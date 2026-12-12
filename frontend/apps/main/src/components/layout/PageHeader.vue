@@ -20,6 +20,7 @@ import { useI18n } from 'vue-i18n'
 const route = useRoute()
 const { t } = useI18n()
 const title = computed(() => {
+  if (route.meta?.title) return route.meta.title
   const key = route.meta?.titleKey
   if (!key) return ''
   return t(key, route.meta?.titleCount || 1)
