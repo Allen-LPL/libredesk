@@ -45,22 +45,12 @@ func setEscrowCORSHeaders(r *fastglue.Request) {
 	r.RequestCtx.Response.Header.Set("Vary", "Origin")
 }
 
-// escrowOpenAuth accepts standard LibreDesk API token/session auth OR an
-// explicit open-integration key / dev-mode header for trade backend webhooks.
+// escrowOpenAuth accepts an explicit open-integration key / dev-mode header for
+// trade backend webhooks, or falls back to standard LibreDesk API token/session auth.
 func escrowOpenAuth(handler fastglue.FastRequestHandler) fastglue.FastRequestHandler {
 	return func(r *fastglue.Request) error {
 		setEscrowCORSHeaders(r)
 		app := r.Context.(*App)
-
-		if user, err := authenticateUser(r, app); err == nil && user.ID > 0 {
-			r.RequestCtx.SetUserValue("user", amodels.User{
-				ID:        user.ID,
-				Email:     user.Email.String,
-				FirstName: user.FirstName,
-				LastName:  user.LastName,
-			})
-			return handler(r)
-		}
 
 		openKeyHdr := strings.TrimSpace(string(r.RequestCtx.Request.Header.Peek("X-Escrow-Open-Key")))
 		configuredKey := strings.TrimSpace(ko.String("escrow.open_api_key"))
@@ -74,6 +64,16 @@ func escrowOpenAuth(handler fastglue.FastRequestHandler) fastglue.FastRequestHan
 		devOpenHdr := strings.TrimSpace(string(r.RequestCtx.Request.Header.Peek("X-Escrow-Dev-Open")))
 		isDev := strings.EqualFold(ko.String("app.env"), "dev") || strings.EqualFold(os.Getenv("LIBREDESK_ESCROW_DEV_OPEN"), "true")
 		if isDev && (strings.EqualFold(devOpenHdr, "true") || devOpenHdr == "1" || openKeyHdr != "") {
+			return handler(r)
+		}
+
+		if user, err := authenticateUser(r, app); err == nil && user.ID > 0 {
+			r.RequestCtx.SetUserValue("user", amodels.User{
+				ID:        user.ID,
+				Email:     user.Email.String,
+				FirstName: user.FirstName,
+				LastName:  user.LastName,
+			})
 			return handler(r)
 		}
 

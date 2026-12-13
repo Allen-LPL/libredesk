@@ -15,7 +15,8 @@ import (
 
 var wsWriteBufferPool = &sync.Pool{}
 
-// agentUpgrader: same-origin only, with loopback allowed for dev.
+// agentUpgrader: same-origin only, with loopback allowed for dev and same-host
+// HTTP allowed when disable_secure_cookies or dev env is explicitly configured.
 var agentUpgrader = websocket.FastHTTPUpgrader{
 	ReadBufferSize:  8192,
 	WriteBufferSize: 8192,
@@ -29,8 +30,9 @@ var agentUpgrader = websocket.FastHTTPUpgrader{
 		if err != nil || u.Host == "" {
 			return false
 		}
-		isLocalhost := u.Hostname() == "localhost"
-		if u.Scheme != "https" && !isLocalhost {
+		isLocalhost := u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1"
+		allowHTTP := ko != nil && (ko.Bool("app.server.disable_secure_cookies") || strings.EqualFold(ko.String("app.env"), "dev"))
+		if u.Scheme != "https" && !isLocalhost && !allowHTTP {
 			return false
 		}
 		if strings.EqualFold(u.Host, string(ctx.Request.Host())) {
