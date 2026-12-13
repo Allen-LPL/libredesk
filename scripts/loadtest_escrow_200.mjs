@@ -4,13 +4,18 @@ import http from 'node:http'
 
 const LD_URL = (process.env.YX_LD_URL || 'http://127.0.0.1:9000').replace(/\/$/, '')
 const LD_USER = process.env.YX_LD_USER || 'System'
-const LD_PASS = process.env.YX_LD_PASS || 'YxAdmin!2026#'
+const LD_PASS = process.env.YX_LD_PASS
+if (!LD_PASS) throw new Error('Set YX_LD_PASS for an isolated test account')
+for (const base of [LD_URL]) {
+  if (!['127.0.0.1', 'localhost', '[::1]'].includes(new URL(base).hostname) && process.env.YX_ALLOW_REMOTE_TEST_WRITES !== '1') {
+    throw new Error('This test writes data. Only set YX_ALLOW_REMOTE_TEST_WRITES=1 for an isolated test stack.')
+  }
+}
 const CONCURRENCY = Number(process.env.ESCROW_LOAD_CONCURRENCY || 200)
 const MESSAGES_PER_CLIENT = Number(process.env.ESCROW_LOAD_WAVES || 2)
 
-// Pool TCP keep-alive sockets (matching Nginx upstream keepalive) so macOS somaxconn=128
-// does not drop cold SYN bursts while still running 200 concurrent in-flight workers.
-const keepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: 96 })
+// Allow one in-flight HTTP request per simulated client.
+const keepAliveAgent = new http.Agent({ keepAlive: true, maxSockets: CONCURRENCY })
 
 function postJSONKeepAlive(urlStr, bodyObj, headers = {}) {
   return new Promise((resolve, reject) => {
@@ -121,7 +126,6 @@ await Promise.all(
           {
             content: `[200并发群聊压测] 成员 #${idx} 第 ${w + 1} 条验号消息`,
             sender_name: `并发成员${idx}`,
-            sender_role: idx % 2 === 0 ? 'buyer' : 'seller',
           },
         )
         const dt = performance.now() - t0

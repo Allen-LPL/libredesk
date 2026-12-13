@@ -515,6 +515,7 @@ func (s *SQLStore) UpsertEscrowRoom(ctx context.Context, room EscrowRoom) (Escro
 			price_cents = EXCLUDED.price_cents,
 			snapshot = EXCLUDED.snapshot,
 			updated_at = NOW()
+		WHERE escrow_rooms.order_no = EXCLUDED.order_no
 		RETURNING conversation_id, order_no, game_alias, product_id, product_code, price_cents,
 		          escrow_stage, contract_no, ai_handoff_summary, snapshot, updated_at
 	`, room.ConversationID, room.OrderNo, room.GameAlias, room.ProductID, room.ProductCode,

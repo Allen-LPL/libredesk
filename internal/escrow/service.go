@@ -76,6 +76,29 @@ func (s *Service) CreateEscrowRoom(ctx context.Context, in CreateEscrowRoomInput
 		return nil, wrapStoreErr(err)
 	}
 
+	var conv ConversationRecord
+	if in.ConversationUUID != "" {
+		conv, err = s.store.GetConversationByUUID(ctx, in.ConversationUUID)
+		if err != nil {
+			return nil, wrapStoreErr(err)
+		}
+		product := extractProductContext(conv.Meta)
+		if conv.ContactID != buyer.ID || product == nil || product.ProductID != in.ProductID ||
+			product.ProductCode != in.ProductCode || product.PriceCents != in.PriceCents || product.GameAlias != in.GameAlias {
+			return nil, envelope.NewError(envelope.InputError, "order does not match the inquiry", nil)
+		}
+		existing, err := s.store.GetEscrowRoomByConvID(ctx, conv.ID)
+		if err != nil {
+			return nil, wrapStoreErr(err)
+		}
+		if existing != nil {
+			return nil, envelope.NewError(envelope.InputError, "conversation already has a room", nil)
+		}
+		if conv.AssignedUserID != nil {
+			in.AgentID = *conv.AssignedUserID
+		}
+	}
+
 	var agent *UserRecord
 	if in.AgentID > 0 {
 		u, err := s.store.GetUserByID(ctx, in.AgentID)
@@ -125,11 +148,12 @@ func (s *Service) CreateEscrowRoom(ctx context.Context, in CreateEscrowRoomInput
 			InsuranceLabel: in.InsuranceLabel,
 		},
 	}
-	convMeta, _ := json.Marshal(convMetaMap)
-
-	conv, err := s.store.CreateConversation(ctx, buyer.ID, inboxID, statusID, assignedUserID, subject, convMeta)
-	if err != nil {
-		return nil, wrapStoreErr(err)
+	convMeta := mergeConvMeta(conv.Meta, convMetaMap)
+	if conv.ID == 0 {
+		conv, err = s.store.CreateConversation(ctx, buyer.ID, inboxID, statusID, assignedUserID, subject, convMeta)
+		if err != nil {
+			return nil, wrapStoreErr(err)
+		}
 	}
 
 	snapshot := in.Snapshot
@@ -155,6 +179,23 @@ func (s *Service) CreateEscrowRoom(ctx context.Context, in CreateEscrowRoomInput
 	})
 	if err != nil {
 		return nil, wrapStoreErr(err)
+	}
+
+	if in.ConversationUUID != "" {
+		if err := s.store.UpdateConversationMeta(ctx, conv.ID, convMeta); err != nil {
+			return nil, wrapStoreErr(err)
+		}
+		if agent != nil {
+			if err := s.store.AssignConversationAgent(ctx, conv.ID, agent.ID); err != nil {
+				return nil, wrapStoreErr(err)
+			}
+		}
+	}
+
+	if in.ConversationUUID != "" {
+		if err := s.removeAIFromParticipants(ctx, conv.ID); err != nil {
+			return nil, err
+		}
 	}
 
 	// Register multi-party participants: buyer, seller, agent, optional supervisor.
@@ -302,6 +343,15 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 		return nil, wrapStoreErr(err)
 	}
 
+	// Legacy callers omit target_mode and infer escrow from the product.
+	humanOnly := in.TargetMode == SessionModeHuman
+	if !humanOnly && in.TargetMode != "" && in.TargetMode != SessionModeEscrow {
+		return nil, envelope.NewError(envelope.InputError, "invalid target_mode", nil)
+	}
+	if humanOnly && room != nil {
+		return nil, envelope.NewError(envelope.InputError, "已有担保群，无法转为一对一会话", nil)
+	}
+
 	prodCtx := extractProductContext(conv.Meta)
 	if in.ProductCode != "" || in.GameAlias != "" || in.Title != "" || in.PriceCents > 0 || in.ProductID > 0 {
 		if prodCtx == nil {
@@ -328,7 +378,7 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 	}
 
 	// Ensure escrow_rooms exists if order or product details were provided or already in context.
-	if room == nil && (strings.TrimSpace(in.OrderNo) != "" || (prodCtx != nil && (prodCtx.ProductCode != "" || prodCtx.ProductID > 0))) {
+	if !humanOnly && room == nil && (strings.TrimSpace(in.OrderNo) != "" || (prodCtx != nil && (prodCtx.ProductCode != "" || prodCtx.ProductID > 0))) {
 		orderNo := strings.TrimSpace(in.OrderNo)
 		if orderNo == "" {
 			short := conv.UUID
@@ -410,6 +460,10 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 		}
 	}
 
+	if err := s.removeAIFromParticipants(ctx, conv.ID); err != nil {
+		return nil, err
+	}
+
 	// Ensure buyer is registered as participant.
 	if conv.ContactID > 0 {
 		if _, err := s.store.UpsertParticipant(ctx, conv.ID, conv.ContactID, RoleBuyer); err != nil {
@@ -418,7 +472,7 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 	}
 
 	// Optionally join seller into the 3-party room.
-	if in.Seller != nil && (in.Seller.UserID > 0 || in.Seller.ExternalUserID != "" || in.Seller.Name != "" || in.Seller.Email != "") {
+	if !humanOnly && in.Seller != nil && (in.Seller.UserID > 0 || in.Seller.ExternalUserID != "" || in.Seller.Name != "" || in.Seller.Email != "") {
 		seller, err := s.resolvePartyUser(ctx, *in.Seller, "卖家")
 		if err != nil {
 			return nil, wrapStoreErr(err)
@@ -447,7 +501,9 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 		"yx_handoff_at":  time.Now().UTC().Format(time.RFC3339),
 		"yx_context_link": prodCtx,
 	})
-	_ = s.store.UpdateConversationMeta(ctx, conv.ID, updatedMeta)
+	if err := s.store.UpdateConversationMeta(ctx, conv.ID, updatedMeta); err != nil {
+		return nil, wrapStoreErr(err)
+	}
 
 	// Persist yx_handoff_summary structured card in conversation_messages.
 	botID, err := s.store.GetAIBotOrSystemUserID(ctx)
@@ -469,7 +525,15 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 	if err != nil {
 		return nil, envelope.NewError(envelope.GeneralError, err.Error(), nil)
 	}
-	cardMsg, err := s.store.InsertMessage(ctx, conv.ID, "outgoing", "sent", "text", fallbackText, fallbackText, botID, "agent", false, cardMeta)
+	// A private handoff already produced its AI summary. Record the group
+	// transition separately, keeping the original summary in the timeline.
+	messageType := "outgoing"
+	if targetMode == SessionModeEscrow && extractSessionMode(conv.Meta, false, false) == SessionModeHuman {
+		messageType = "activity"
+		fallbackText = "已从一对一售前转入担保群，卖家和客服可参与会话。"
+		cardMeta = json.RawMessage(`{"yx_sender_role":"system"}`)
+	}
+	cardMsg, err := s.store.InsertMessage(ctx, conv.ID, messageType, "sent", "text", fallbackText, fallbackText, botID, "agent", false, cardMeta)
 	if err != nil {
 		return nil, wrapStoreErr(err)
 	}
@@ -1129,15 +1193,8 @@ func (s *Service) SendPublicSessionMessage(ctx context.Context, convUUID string,
 	}
 
 	senderID := conv.ContactID
-	senderRole := in.SenderRole
-	if !IsValidParticipantRole(senderRole) {
-		senderRole = RoleBuyer
-	}
-	if strings.TrimSpace(in.SenderExternalID) != "" {
-		if u, err := s.store.FindOrCreateContactUser(ctx, in.SenderExternalID, in.SenderName, ""); err == nil {
-			senderID = u.ID
-		}
-	}
+	// This endpoint is buyer-only. Sender identity comes from the session.
+	senderRole := RoleBuyer
 
 	if p, err := s.store.GetActiveParticipant(ctx, conv.ID, senderID); err == nil && p != nil && p.IsMuted {
 		return nil, envelope.NewError(envelope.PermissionError, "您已被当前担保群禁言，暂无法发送消息", nil)
@@ -1582,6 +1639,23 @@ func (s *Service) resolvePartyUser(ctx context.Context, p PartyInput, fallbackNa
 		return s.store.GetUserByID(ctx, p.UserID)
 	}
 	return s.store.FindOrCreateContactUser(ctx, p.ExternalUserID, firstNonEmpty(p.Name, fallbackName), p.Email)
+}
+
+// Messages from the bot remain in history after a human takes over.
+// A fresh install may use the same system user for both bot and agent.
+func (s *Service) removeAIFromParticipants(ctx context.Context, convID int64) error {
+	participants, err := s.store.ListActiveParticipants(ctx, convID)
+	if err != nil {
+		return wrapStoreErr(err)
+	}
+	for _, participant := range participants {
+		if participant.Role == RoleAIBot {
+			if err := s.store.RemoveParticipant(ctx, convID, participant.UserID); err != nil {
+				return wrapStoreErr(err)
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Service) hydrateParticipantOnline(participants []Participant) {

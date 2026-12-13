@@ -525,18 +525,19 @@ type PartyInput struct {
 }
 
 type CreateEscrowRoomInput struct {
-	OrderNo        string          `json:"order_no"`
-	GameAlias      string          `json:"game_alias"`
-	ProductID      int64           `json:"product_id"`
-	ProductCode    string          `json:"product_code"`
-	Title          string          `json:"title"`
-	PriceCents     int64           `json:"price_cents"`
-	InsuranceLabel string          `json:"insurance_label,omitempty"`
-	Buyer          PartyInput      `json:"buyer"`
-	Seller         PartyInput      `json:"seller"`
-	AgentID        int             `json:"agent_id,omitempty"`
-	SupervisorID   int             `json:"supervisor_id,omitempty"`
-	Snapshot       json.RawMessage `json:"snapshot,omitempty"`
+	ConversationUUID string          `json:"conversation_uuid,omitempty"`
+	OrderNo          string          `json:"order_no"`
+	GameAlias        string          `json:"game_alias"`
+	ProductID        int64           `json:"product_id"`
+	ProductCode      string          `json:"product_code"`
+	Title            string          `json:"title"`
+	PriceCents       int64           `json:"price_cents"`
+	InsuranceLabel   string          `json:"insurance_label,omitempty"`
+	Buyer            PartyInput      `json:"buyer"`
+	Seller           PartyInput      `json:"seller"`
+	AgentID          int             `json:"agent_id,omitempty"`
+	SupervisorID     int             `json:"supervisor_id,omitempty"`
+	Snapshot         json.RawMessage `json:"snapshot,omitempty"`
 }
 
 type EscrowRoomDetail struct {
@@ -553,6 +554,7 @@ type EscrowRoomDetail struct {
 }
 
 type HandoffToEscrowInput struct {
+	TargetMode       string          `json:"target_mode,omitempty"`
 	ConversationUUID string          `json:"conversation_uuid"`
 	Reason           string          `json:"reason,omitempty"`
 	OrderNo          string          `json:"order_no,omitempty"`

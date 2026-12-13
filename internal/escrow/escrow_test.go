@@ -920,3 +920,92 @@ func TestStaffVerificationAndAlerts(t *testing.T) {
 		t.Fatalf("expected exactly 1 timeout alert for ORD-STUCK, got %+v", alerts)
 	}
 }
+
+func TestHumanHandoffKeepsProductWithoutSeller(t *testing.T) {
+	ctx := context.Background()
+	store := newMemoryStore()
+	lo := logf.New(logf.Opts{})
+	svc := NewService(store, ws.NewHub(&lo, nil), nil, &lo)
+	sess, err := svc.EnsurePublicSupportSession(ctx, PublicSessionInput{
+		BuyerExternalID: "buyer-human",
+		BuyerName:       "售前买家",
+		ContextLink:     &ProductContext{ProductID: 1088, ProductCode: "WZ-1088", Title: "售前商品", GameAlias: "wzry", PriceCents: 168000},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := HandoffToEscrowInput{
+		ConversationUUID: sess.ConversationUUID,
+		TargetMode:       SessionModeHuman,
+		Seller:           &PartyInput{ExternalUserID: "seller-human", Name: "卖家"},
+		OrderNo:          "test-order",
+	}
+	h, err := svc.HandoffToEscrow(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Mode != SessionModeHuman || h.Room != nil || h.AssignedAgent == nil || h.HandoffCard.ProductCode != "WZ-1088" {
+		t.Fatalf("unexpected handoff: %+v", h)
+	}
+	for _, p := range h.Participants {
+		if p.Role == RoleSeller {
+			t.Fatal("seller joined a private conversation")
+		}
+	}
+	res, err := svc.SendPublicSessionMessage(ctx, sess.ConversationUUID, PublicSessionMessageInput{
+		Content: "请问还在售吗", SenderRole: RoleAgent, SenderExternalID: "other",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Message.ExtractSenderRole()
+	if res.Mode != SessionModeHuman || res.AIReply != nil || res.Message.SenderRole != RoleBuyer {
+		t.Fatalf("unexpected buyer message after handoff: %+v", res)
+	}
+	in.TargetMode = SessionModeEscrow
+	if group, err := svc.HandoffToEscrow(ctx, in); err != nil || group.Room == nil || group.Mode != SessionModeEscrow {
+		t.Fatalf("upgrade failed: %+v, %v", group, err)
+	}
+	in.TargetMode = SessionModeHuman
+	if _, err := svc.HandoffToEscrow(ctx, in); err == nil {
+		t.Fatal("a group cannot become a private conversation")
+	}
+}
+
+func TestCheckoutReusesPrivateInquiry(t *testing.T) {
+	ctx := context.Background()
+	store := newMemoryStore()
+	lo := logf.New(logf.Opts{})
+	svc := NewService(store, ws.NewHub(&lo, nil), nil, &lo)
+	sess, err := svc.EnsurePublicSupportSession(ctx, PublicSessionInput{
+		BuyerExternalID: "checkout-buyer", BuyerName: "买家",
+		ContextLink: &ProductContext{ProductID: 3, ProductCode: "P3", GameAlias: "wzry", PriceCents: 100},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := svc.HandoffToEscrow(ctx, HandoffToEscrowInput{ConversationUUID: sess.ConversationUUID, TargetMode: SessionModeHuman})
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := CreateEscrowRoomInput{
+		ConversationUUID: sess.ConversationUUID, OrderNo: "O3", ProductID: 3, ProductCode: "P3", GameAlias: "wzry", PriceCents: 100,
+		Buyer: PartyInput{ExternalUserID: "other"}, Seller: PartyInput{ExternalUserID: "checkout-seller"},
+	}
+	if _, err := svc.CreateEscrowRoom(ctx, in); err == nil {
+		t.Fatal("accepted a different buyer")
+	}
+	in.Buyer.ExternalUserID = "checkout-buyer"
+	room, err := svc.CreateEscrowRoom(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if room.ConversationUUID != sess.ConversationUUID || room.AssignedUserID == nil || *room.AssignedUserID != h.AssignedAgent.ID ||
+		room.OrderCardMessage == nil || len(room.Participants) != 3 {
+		t.Fatalf("lost session, agent or order card: %+v", room)
+	}
+	in.OrderNo = "unrelated"
+	if _, err := svc.CreateEscrowRoom(ctx, in); err == nil {
+		t.Fatal("overwrote the previous order")
+	}
+}
