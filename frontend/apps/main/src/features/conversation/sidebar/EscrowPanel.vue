@@ -298,7 +298,7 @@ async function handleTransferAgent() {
     transferAgentId.value = ''
     transferNote.value = ''
     showTransfer.value = false
-    showToast('已转交担保群给指定专员')
+    showToast('已转交群给指定专员')
   } catch (err) {
     showToast(handleHTTPError(err).message, 'destructive')
   } finally {
@@ -446,7 +446,7 @@ onUnmounted(() => {
     <div class="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
       <div class="flex items-center gap-1.5 min-w-0">
         <ShieldCheck class="size-4 shrink-0 text-[#059669] dark:text-[#10B981]" aria-hidden="true" />
-        <span class="truncate font-semibold text-foreground">三方担保控制台</span>
+        <span class="truncate font-semibold text-foreground">群控制台</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <span

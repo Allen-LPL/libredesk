@@ -128,7 +128,7 @@ onMounted(fetchAlerts)
     <!-- Summary Cards -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div class="rounded-[6px] border border-border bg-card p-3.5">
-        <div class="text-xs text-muted-foreground">当前超时担保群</div>
+        <div class="text-xs text-muted-foreground">当前超时群</div>
         <div class="mt-1 font-mono text-2xl font-black text-foreground tabular-nums">
           {{ alerts.length }}
         </div>

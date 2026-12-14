@@ -125,9 +125,9 @@ func (s *Service) CreateEscrowRoom(ctx context.Context, in CreateEscrowRoomInput
 		assignedUserID = &id
 	}
 
-	subject := fmt.Sprintf("担保群 %s · %s", in.OrderNo, in.ProductCode)
+	subject := fmt.Sprintf("群 %s · %s", in.OrderNo, in.ProductCode)
 	if in.Title != "" {
-		subject = fmt.Sprintf("担保群 %s · %s", in.OrderNo, truncateText(in.Title, 60))
+		subject = fmt.Sprintf("群 %s · %s", in.OrderNo, truncateText(in.Title, 60))
 	}
 
 	convMetaMap := map[string]any{
@@ -346,7 +346,7 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 		return nil, envelope.NewError(envelope.InputError, "invalid target_mode", nil)
 	}
 	if humanOnly && room != nil {
-		return nil, envelope.NewError(envelope.InputError, "已有担保群，无法转为一对一会话", nil)
+		return nil, envelope.NewError(envelope.InputError, "已有群，无法转为一对一会话", nil)
 	}
 
 	prodCtx := extractProductContext(conv.Meta)
@@ -528,7 +528,7 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 	messageType := "outgoing"
 	if targetMode == SessionModeEscrow && extractSessionMode(conv.Meta, false, false) == SessionModeHuman {
 		messageType = "activity"
-		fallbackText = "已从一对一售前转入担保群，卖家和客服可参与会话。"
+		fallbackText = "已从一对一售前转入群，卖家和客服可参与会话。"
 		cardMeta = json.RawMessage(`{"yx_sender_role":"system"}`)
 	}
 	cardMsg, err := s.store.InsertMessage(ctx, conv.ID, messageType, "sent", "text", fallbackText, fallbackText, botID, "agent", false, cardMeta)
@@ -998,7 +998,7 @@ func (s *Service) VerifyStaffIdentity(ctx context.Context, code, qq, wx string) 
 		res.WXID = *st.WXID
 	}
 	if st.IsActive {
-		res.WarningTip = "已核验为游选官方认证客服，请全程在平台担保群内交易，切勿私下扫码或转账。"
+		res.WarningTip = "已核验为游选官方认证客服，请全程在平台群内交易，切勿私下扫码或转账。"
 	} else {
 		res.WarningTip = "该工号已停用或离职，请勿继续交易或转账，谨防冒充诈骗！"
 	}
@@ -1197,7 +1197,7 @@ func (s *Service) SendPublicSessionMessage(ctx context.Context, convUUID string,
 	senderRole := RoleBuyer
 
 	if p, err := s.store.GetActiveParticipant(ctx, conv.ID, senderID); err == nil && p != nil && p.IsMuted {
-		return nil, envelope.NewError(envelope.PermissionError, "您已被当前担保群禁言，暂无法发送消息", nil)
+		return nil, envelope.NewError(envelope.PermissionError, "您已被当前群禁言，暂无法发送消息", nil)
 	}
 
 	msgMeta, _ := json.Marshal(map[string]any{
@@ -1270,7 +1270,7 @@ func (s *Service) SendOpenParticipantMessage(ctx context.Context, convUUID strin
 		return nil, envelope.NewError(envelope.NotFoundError, "participant not found in escrow room", nil)
 	}
 	if matched.IsMuted {
-		return nil, envelope.NewError(envelope.PermissionError, "您已被当前担保群禁言，暂无法发送消息", nil)
+		return nil, envelope.NewError(envelope.PermissionError, "您已被当前群禁言，暂无法发送消息", nil)
 	}
 
 	msgMeta, _ := json.Marshal(map[string]any{
@@ -1522,7 +1522,7 @@ func buildDeterministicHandoffSummary(msgs []RoomMessage, prodCtx *ProductContex
 
 	questionSignals := []string{"?", "？", "吗", "怎么", "多少", "包赔", "验号", "换绑", "砍价", "便宜", "实名", "二次", "皮肤", "段位"}
 	riskKeywords := map[string]string{
-		"私下": "买家提及私下交易，需提醒严格走平台担保群",
+		"私下": "买家提及私下交易，需提醒严格走平台群",
 		"微信": "对话出现站外微信引流词，请注意防诈提醒",
 		"qq": "对话出现站外 QQ 联系方式，请注意核验防诈",
 		"闲鱼": "对话提及第三方平台交易，存在脱媒风险",
@@ -1694,7 +1694,7 @@ func BuildCopilotPack(stage int, gameAlias, productCode, orderNo string, priceCe
 	drafts := buildStageReplyDrafts(stage, gameName, prodTag, orderTag, priceYuan)
 
 	riskTips := []string{
-		"请全程在游选担保群内完成沟通与凭证留存，严禁引导站外转账。",
+		"请全程在游选群内完成沟通与凭证留存，严禁引导站外转账。",
 	}
 	if priceCents >= 100000 {
 		riskTips = append(riskTips, fmt.Sprintf("高额订单（¥%s）：建议完成双录截屏并强制校验法大大合同双签。", priceYuan))
@@ -1718,7 +1718,7 @@ func buildStageReplyDrafts(stage int, gameName, prodTag, orderTag, priceYuan str
 	switch stage {
 	case StageLocked:
 		return []ReplyDraft{
-			{ID: "d_lock_welcome", Title: "三方担保开场白", Tone: "professional", Content: fmt.Sprintf("您好，欢迎进入游选官方三方担保群！订单号：%s，商品：%s（%s，¥%s）。我是您的专属交易专员，请认准站内担保群交易，切勿私下转账。", orderTag, prodTag, gameName, priceYuan)},
+			{ID: "d_lock_welcome", Title: "群开场白", Tone: "professional", Content: fmt.Sprintf("您好，欢迎进入游选群！订单号：%s，商品：%s（%s，¥%s）。我是您的专属交易专员，请认准站内群交易，切勿私下转账。", orderTag, prodTag, gameName, priceYuan)},
 			{ID: "d_lock_seller", Title: "提醒卖家配合上号", Tone: "friendly", Content: "请卖家确认当前账号已下线，并将临时验号方式发送给我，我将立即为您安排官方验号并同步截图给买家。"},
 			{ID: "d_lock_buyer", Title: "安抚买家等待验号", Tone: "friendly", Content: "买家您好，资金已由平台安全托管。我们正在对接卖家提取账号进行逐项核验，预计 5-10 分钟内给您同步验号报告。"},
 		}
@@ -1732,7 +1732,7 @@ func buildStageReplyDrafts(stage int, gameName, prodTag, orderTag, priceYuan str
 		return []ReplyDraft{
 			{ID: "d_rebind_guide", Title: "引导解绑换绑", Tone: "professional", Content: "已进入【换绑阶段】！请卖家配合接收解绑验证码，随后我们同步换绑为买家的手机号与安全邮箱，全程请勿断开群聊。"},
 			{ID: "d_rebind_done", Title: "换绑完成提醒改密", Tone: "friendly", Content: "密保手机与绑定信息已更换至买家名下，请买家立即修改登录密码、清理旧设备登录态并上号复核，确认无误后我们进入【签约阶段】。"},
-			{ID: "d_rebind_safety", Title: "换绑安全提示", Tone: "professional", Content: "温馨提示：请勿在非官方链接输入验证码，所有换绑验证码仅在当前担保群内核对使用。"},
+			{ID: "d_rebind_safety", Title: "换绑安全提示", Tone: "professional", Content: "温馨提示：请勿在非官方链接输入验证码，所有换绑验证码仅在当前群内核对使用。"},
 		}
 	case StageContract:
 		return []ReplyDraft{
@@ -1826,13 +1826,13 @@ func buildDeterministicAIReply(prodCtx *ProductContext, question string, snippet
 	lower := strings.ToLower(q)
 	switch {
 	case strings.Contains(q, "包赔") || strings.Contains(q, "找回") || strings.Contains(q, "安全"):
-		b.WriteString("关于找回包赔与账号安全：游选提供平台找回包赔服务，交易全程在平台三方担保群内完成验号、换绑并签署法大大实名电子合同；若保障期内发生恶意找回，平台按合同约定赔付。")
+		b.WriteString("关于找回包赔与账号安全：游选提供平台找回包赔服务，交易全程在平台群内完成验号、换绑并签署法大大实名电子合同；若保障期内发生恶意找回，平台按合同约定赔付。")
 	case strings.Contains(q, "流程") || strings.Contains(q, "验号") || strings.Contains(q, "换绑") || strings.Contains(q, "怎么买"):
 		b.WriteString("游选标准担保交易共 5 步：① 拍下锁号资金托管 → ② 专员上号验号并出截图 → ③ 协助买卖双方完成换绑改密 → ④ 双方签署法大大电子合同 → ⑤ 确认无误放款结单。")
 	case strings.Contains(q, "砍价") || strings.Contains(q, "便宜") || strings.Contains(q, "最低") || strings.Contains(q, "优惠"):
-		b.WriteString("如需议价或确认卖家底价，我可以帮您一键转接真人售前专员并邀请卖家进群沟通，点击下方「转人工 / 担保群」即可无缝衔接，无需重复说明问题。")
+		b.WriteString("如需议价或确认卖家底价，我可以帮您一键转接真人售前专员并邀请卖家进群沟通，点击下方「转人工 / 进群」即可无缝衔接，无需重复说明问题。")
 	case strings.Contains(q, "真假") || strings.Contains(q, "骗") || strings.Contains(q, "工号") || strings.Contains(lower, "qq") || strings.Contains(q, "微信"):
-		b.WriteString("防诈骗提醒：游选所有官方交易均在站内担保群完成，绝不要求私下转账或扫码！您可在页面「官方客服核验」输入客服工号（如 YX-8801）、QQ 或微信号即时核验真伪。")
+		b.WriteString("防诈骗提醒：游选所有官方交易均在站内群完成，绝不要求私下转账或扫码！您可在页面「官方客服核验」输入客服工号（如 YX-8801）、QQ 或微信号即时核验真伪。")
 	default:
 		if prodCtx != nil && prodCtx.Title != "" {
 			b.WriteString(fmt.Sprintf("已收到您对【%s】的咨询", prodCtx.Title))

@@ -36,7 +36,7 @@
       >
         <Loader2 v-if="handoffLoading" class="mr-1 size-3 animate-spin" aria-hidden="true" />
         <Headset v-else class="mr-1 size-3" aria-hidden="true" />
-        转接真人 / 担保群
+        转接真人 / 进群
       </Button>
       <DropdownMenu v-if="!widgetStore.isMobileFullScreen || canDownloadTranscript">
         <DropdownMenuTrigger as-child>
