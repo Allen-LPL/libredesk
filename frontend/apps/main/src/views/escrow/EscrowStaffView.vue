@@ -318,7 +318,7 @@ onMounted(() => {
               </tr>
               <tr v-else-if="!staffList.length">
                 <td colspan="5" class="px-4 py-10 text-center text-muted-foreground">
-                  暂未录入官方客服工号，请在左侧表单添加。
+                  暂未录入官方客服工号，请通过表单添加。
                 </td>
               </tr>
               <tr v-for="item in staffList" :key="item.id || item.staff_code" class="hover:bg-muted/30">

@@ -11,6 +11,11 @@
       >
         <ArrowLeft class="size-4" />
       </Button>
+      <img
+        src="/images/youxuan-favicon.svg"
+        alt="游选交易"
+        class="size-6 shrink-0"
+      />
       <ChatTitle />
     </div>
     <div class="flex items-center gap-1.5 ml-auto shrink-0">

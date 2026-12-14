@@ -1617,7 +1617,7 @@ func BuildCopilotPack(stage int, gameAlias, productCode, orderNo string, priceCe
 		)
 	case StageContract:
 		checklist = append(checklist,
-			ChecklistItem{ID: "contract_push", Title: "在群内推送法大大电子合同卡（yx_contract_card）", Category: "签约", Required: true, Hint: "核对订单号、交易金额与包赔期限"},
+			ChecklistItem{ID: "contract_push", Title: "在群内发送法大大电子合同", Category: "签约", Required: true, Hint: "核对订单号、交易金额与包赔期限"},
 			ChecklistItem{ID: "contract_sign", Title: "核验买卖双方均已完成实名电子签章", Category: "签约", Required: true, Hint: "双方签章生效后方可进入放款阶段"},
 		)
 	case StagePayout:
@@ -1746,7 +1746,7 @@ func buildDeterministicAIReply(prodCtx *ProductContext, question string, snippet
 	if q == "" {
 		b.WriteString("您好，我是游选 AI 客服助理，7×24 小时秒答！")
 		if prodCtx != nil && prodCtx.Title != "" {
-			b.WriteString(fmt.Sprintf("\n当前为您挂载商品：【%s】", prodCtx.Title))
+			b.WriteString(fmt.Sprintf("\n当前咨询商品：【%s】", prodCtx.Title))
 			if prodCtx.ProductCode != "" {
 				b.WriteString(fmt.Sprintf("（编号 %s）", prodCtx.ProductCode))
 			}
@@ -1769,7 +1769,7 @@ func buildDeterministicAIReply(prodCtx *ProductContext, question string, snippet
 	case strings.Contains(q, "流程") || strings.Contains(q, "验号") || strings.Contains(q, "换绑") || strings.Contains(q, "怎么买"):
 		b.WriteString("游选标准担保交易共 5 步：① 拍下锁号资金托管 → ② 专员上号验号并出截图 → ③ 协助买卖双方完成换绑改密 → ④ 双方签署法大大电子合同 → ⑤ 确认无误放款结单。")
 	case strings.Contains(q, "砍价") || strings.Contains(q, "便宜") || strings.Contains(q, "最低") || strings.Contains(q, "优惠"):
-		b.WriteString("如需议价或确认卖家底价，我可以帮您一键转接真人售前专员并拉入卖家沟通道，点击下方「转人工 / 担保群」即可无缝衔接，无需重复说明问题。")
+		b.WriteString("如需议价或确认卖家底价，我可以帮您一键转接真人售前专员并邀请卖家进群沟通，点击下方「转人工 / 担保群」即可无缝衔接，无需重复说明问题。")
 	case strings.Contains(q, "真假") || strings.Contains(q, "骗") || strings.Contains(q, "工号") || strings.Contains(lower, "qq") || strings.Contains(q, "微信"):
 		b.WriteString("防诈骗提醒：游选所有官方交易均在站内担保群完成，绝不要求私下转账或扫码！您可在页面「官方客服核验」输入客服工号（如 YX-8801）、QQ 或微信号即时核验真伪。")
 	default:

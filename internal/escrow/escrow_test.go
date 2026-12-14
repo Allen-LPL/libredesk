@@ -548,7 +548,7 @@ func TestValidateAllFiveStructuredCards(t *testing.T) {
 			name:     "valid handoff summary",
 			cardType: CardTypeHandoffSummary,
 			payload:  `{"summary":"买家询问王者典藏号包赔","buyer_intent":"高意向锁号","product_code":"WZ-8812","key_questions":["包赔吗？"],"risk_flags":[],"recommended_actions":["进群验号"]}`,
-			contains: "[AI上下文交接卡]",
+			contains: "[售前咨询概要]",
 		},
 		{
 			name:     "invalid handoff empty summary",

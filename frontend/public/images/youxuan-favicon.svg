@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="256" height="256" role="img" aria-label="游选交易 YOUXUAN GLOBAL Icon">
+  <title>游选交易 YOUXUAN GLOBAL</title>
+  <defs>
+    <linearGradient id="yx-fav-g-bright" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFE494"/>
+      <stop offset="48%" stop-color="#F5B82E"/>
+      <stop offset="100%" stop-color="#C68310"/>
+    </linearGradient>
+    <linearGradient id="yx-fav-g-shade" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F5B82E"/>
+      <stop offset="55%" stop-color="#C68310"/>
+      <stop offset="100%" stop-color="#7D4D05"/>
+    </linearGradient>
+    <linearGradient id="yx-fav-e-bright" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#6EE7B7"/>
+      <stop offset="48%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+    <linearGradient id="yx-fav-e-shade" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="55%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#064E3B"/>
+    </linearGradient>
+  </defs>
+  <g id="yx-fav-mark">
+    <polygon points="43.00,20.00 70.00,20.00 98.04,59.35 84.54,78.30" fill="url(#yx-fav-g-bright)"/>
+    <polygon points="16.00,20.00 43.00,20.00 84.54,78.30 71.04,97.24" fill="url(#yx-fav-g-shade)"/>
+    <polygon points="37.09,31.50 65.30,31.50 84.04,57.80 69.93,77.60" fill="#121722" opacity="0.52"/>
+    <polygon points="16.00,20.00 70.00,20.00 65.30,31.50 37.09,31.50" fill="#FFE494" opacity="0.45"/>
+
+    <polygon points="115.46,121.70 128.96,102.76 184.00,180.00 157.00,180.00" fill="url(#yx-fav-g-bright)"/>
+    <polygon points="101.96,140.65 115.46,121.70 157.00,180.00 130.00,180.00" fill="url(#yx-fav-g-shade)"/>
+    <polygon points="115.96,142.20 130.07,122.40 162.91,168.50 134.70,168.50" fill="#121722" opacity="0.52"/>
+
+    <polygon points="130.00,20.00 157.00,20.00 43.00,180.00 16.00,180.00" fill="url(#yx-fav-e-bright)"/>
+    <polygon points="157.00,20.00 184.00,20.00 70.00,180.00 43.00,180.00" fill="url(#yx-fav-e-shade)"/>
+    <polygon points="134.70,31.50 162.91,31.50 127.92,80.61 113.81,60.81" fill="#0B1618" opacity="0.52"/>
+    <polygon points="72.08,119.39 86.19,139.19 65.30,168.50 37.09,168.50" fill="#0B1618" opacity="0.52"/>
+    <polygon points="130.00,20.00 184.00,20.00 162.91,31.50 134.70,31.50" fill="#6EE7B7" opacity="0.42"/>
+
+    <polygon points="100.00,62.11 127.00,100.00 100.00,137.89 73.00,100.00" fill="#6EE7B7" opacity="0.14"/>
+  </g>
+</svg>

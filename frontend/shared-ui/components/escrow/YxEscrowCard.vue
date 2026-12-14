@@ -162,7 +162,7 @@ function onOpenExternal(url, cardType) {
           <span class="yx-card-icon yx-card-icon--primary">
             <Bot class="size-3.5" aria-hidden="true" />
           </span>
-          <span class="yx-card-heading">AI 上下文交接摘要</span>
+          <span class="yx-card-heading">售前咨询概要</span>
         </div>
         <span v-if="data.product_code" class="yx-badge yx-badge--neutral yx-mono">
           {{ data.product_code }}

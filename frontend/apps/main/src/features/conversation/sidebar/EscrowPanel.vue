@@ -594,7 +594,7 @@ onUnmounted(() => {
         <div class="rounded-[6px] border border-dashed border-border bg-muted/30 p-2.5 space-y-2">
           <div class="font-semibold text-foreground">尚未绑定担保订单</div>
           <p class="text-[11px] text-muted-foreground leading-relaxed">
-            可一键将前置 AI 对话压缩为《AI 上下文交接摘要卡》，或填写订单号升级为 3 人担保群。
+            可一键生成售前咨询概要，或填写订单号升级为 3 人担保群。
           </p>
           <div class="grid grid-cols-2 gap-1.5">
             <Input v-model="handoffOrderNo" placeholder="订单号（可选）" class="h-7 rounded-[4px] text-xs font-mono" />

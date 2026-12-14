@@ -100,7 +100,7 @@ describe('YxEscrowCard renders all 5 card types in dark and light themes', () =>
     const card = el.querySelector('article')
     expect(card.getAttribute('data-theme')).toBe('dark')
     expect(card.getAttribute('data-card-type')).toBe('yx_handoff_summary')
-    expect(el.textContent).toContain('AI 上下文交接摘要')
+    expect(el.textContent).toContain('售前咨询概要')
     expect(el.textContent).toContain('WZRY-8801')
     expect(el.textContent).toContain('立即下单担保')
     expect(el.textContent).toContain('是否支持二次实名')

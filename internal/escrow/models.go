@@ -206,7 +206,7 @@ func ValidateCard(cardType string, rawPayload json.RawMessage) (any, string, err
 		if c.RecommendedActions == nil {
 			c.RecommendedActions = []string{}
 		}
-		text := fmt.Sprintf("[AI上下文交接卡] %s", c.Summary)
+		text := fmt.Sprintf("[售前咨询概要] %s", c.Summary)
 		return c, text, nil
 
 	case CardTypeOrder:
