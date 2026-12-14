@@ -189,6 +189,21 @@ func perm(handler fastglue.FastRequestHandler, perm string) fastglue.FastRequest
 	}
 }
 
+// spaPage serves the Vue SPA shell for client-side routes (still blocked on custom help center domains).
+// API endpoints remain strictly guarded by auth()/perm(); unauthenticated browsers are routed to login by the SPA.
+func spaPage(handler fastglue.FastRequestHandler) fastglue.FastRequestHandler {
+	return func(r *fastglue.Request) error {
+		app := r.Context.(*App)
+		if isHelpCenter, err := isHelpCenterHost(app, r); err != nil {
+			return sendErrorEnvelope(r, err)
+		} else if isHelpCenter {
+			fastglue.NotFoundHandler(r.RequestCtx)
+			return nil
+		}
+		return handler(r)
+	}
+}
+
 // authPage ensures the user is logged in; otherwise, redirects to the login page.
 func authPage(handler fastglue.FastRequestHandler) fastglue.FastRequestHandler {
 	return func(r *fastglue.Request) error {

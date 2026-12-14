@@ -292,3 +292,45 @@ func TestBroadcastToRoomDeduplicatesParticipantsAndSubscribers(t *testing.T) {
 		t.Fatalf("unexpected online status map: %+v", status)
 	}
 }
+
+func TestPublicRoomSubscribersReceiveEscrowAndPublicBroadcasts(t *testing.T) {
+	lo := logf.New(logf.Opts{})
+	h := NewHub(&lo, nil)
+
+	agent := &Client{ID: 10, Hub: h, Send: make(chan models.WSMessage, 4)}
+	pubBuyer := &Client{ID: 0, Hub: h, Send: make(chan models.WSMessage, 4)}
+	otherPub := &Client{ID: 0, Hub: h, Send: make(chan models.WSMessage, 4)}
+	h.AddClient(agent)
+	h.SubscribePublicRoom(pubBuyer, "room-pub-1")
+	h.SubscribePublicRoom(otherPub, "room-pub-2")
+
+	// Public subscribers must NOT appear in agent ConnectedUserIDs.
+	if ids := h.ConnectedUserIDs(); len(ids) != 1 || ids[0] != 10 {
+		t.Fatalf("expected only agent 10 in ConnectedUserIDs, got %v", ids)
+	}
+
+	// BroadcastToRoom fans out to both agent participant and public room subscriber.
+	n := h.BroadcastToRoom("room-pub-1", []int{10}, models.Event{
+		Type: models.MessageTypeEscrowStageUpdate,
+		Data: map[string]any{"stage": 3},
+	})
+	if n != 2 || len(agent.Send) != 1 || len(pubBuyer.Send) != 1 || len(otherPub.Send) != 0 {
+		t.Fatalf("unexpected BroadcastToRoom delivery: n=%d agent=%d pubBuyer=%d otherPub=%d",
+			n, len(agent.Send), len(pubBuyer.Send), len(otherPub.Send))
+	}
+
+	// BroadcastToPublicRoom reaches only public subscribers of that room (no duplicate to agent).
+	pn := h.BroadcastToPublicRoom("room-pub-1", models.Event{
+		Type: models.MessageTypeEscrowMessage,
+		Data: map[string]any{"content": "专员已上线"},
+	})
+	if pn != 1 || len(agent.Send) != 1 || len(pubBuyer.Send) != 2 || len(otherPub.Send) != 0 {
+		t.Fatalf("unexpected BroadcastToPublicRoom delivery: pn=%d agent=%d pubBuyer=%d otherPub=%d",
+			pn, len(agent.Send), len(pubBuyer.Send), len(otherPub.Send))
+	}
+
+	h.UnsubscribePublicRoom(pubBuyer)
+	if pn2 := h.BroadcastToPublicRoom("room-pub-1", models.Event{Type: models.MessageTypeEscrowMessage}); pn2 != 0 {
+		t.Fatalf("expected 0 deliveries after unsubscribe, got %d", pn2)
+	}
+}

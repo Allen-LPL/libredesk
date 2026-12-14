@@ -7,10 +7,14 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	amodels "github.com/abhinavxd/libredesk/internal/auth/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
 	"github.com/abhinavxd/libredesk/internal/escrow"
+	"github.com/abhinavxd/libredesk/internal/ws"
+	wsmodels "github.com/abhinavxd/libredesk/internal/ws/models"
+	"github.com/fasthttp/websocket"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
 )
@@ -45,8 +49,11 @@ func setEscrowCORSHeaders(r *fastglue.Request) {
 	r.RequestCtx.Response.Header.Set("Vary", "Origin")
 }
 
-// escrowOpenAuth accepts an explicit open-integration key / dev-mode header for
-// trade backend webhooks, or falls back to standard LibreDesk API token/session auth.
+// escrowOpenAuth accepts an explicit open-integration key for trade backend
+// webhooks, or falls back to standard LibreDesk API token/session auth.
+// When escrow.open_api_key (or LIBREDESK_ESCROW_OPEN_API_KEY) is configured,
+// only a constant-time match of X-Escrow-Open-Key or authenticated agent access
+// is permitted; X-Escrow-Dev-Open cannot bypass a configured key.
 func escrowOpenAuth(handler fastglue.FastRequestHandler) fastglue.FastRequestHandler {
 	return func(r *fastglue.Request) error {
 		setEscrowCORSHeaders(r)
@@ -57,24 +64,28 @@ func escrowOpenAuth(handler fastglue.FastRequestHandler) fastglue.FastRequestHan
 		if configuredKey == "" {
 			configuredKey = strings.TrimSpace(os.Getenv("LIBREDESK_ESCROW_OPEN_API_KEY"))
 		}
-		if configuredKey != "" && openKeyHdr != "" && subtle.ConstantTimeCompare([]byte(openKeyHdr), []byte(configuredKey)) == 1 {
-			return handler(r)
+		if configuredKey != "" {
+			if openKeyHdr != "" && subtle.ConstantTimeCompare([]byte(openKeyHdr), []byte(configuredKey)) == 1 {
+				return handler(r)
+			}
+		} else {
+			devOpenHdr := strings.TrimSpace(string(r.RequestCtx.Request.Header.Peek("X-Escrow-Dev-Open")))
+			isDev := strings.EqualFold(ko.String("app.env"), "dev") || strings.EqualFold(os.Getenv("LIBREDESK_ESCROW_DEV_OPEN"), "true")
+			if isDev && (strings.EqualFold(devOpenHdr, "true") || devOpenHdr == "1") {
+				return handler(r)
+			}
 		}
 
-		devOpenHdr := strings.TrimSpace(string(r.RequestCtx.Request.Header.Peek("X-Escrow-Dev-Open")))
-		isDev := strings.EqualFold(ko.String("app.env"), "dev") || strings.EqualFold(os.Getenv("LIBREDESK_ESCROW_DEV_OPEN"), "true")
-		if isDev && (strings.EqualFold(devOpenHdr, "true") || devOpenHdr == "1" || openKeyHdr != "") {
-			return handler(r)
-		}
-
-		if user, err := authenticateUser(r, app); err == nil && user.ID > 0 {
-			r.RequestCtx.SetUserValue("user", amodels.User{
-				ID:        user.ID,
-				Email:     user.Email.String,
-				FirstName: user.FirstName,
-				LastName:  user.LastName,
-			})
-			return handler(r)
+		if app != nil && app.auth != nil && app.user != nil && app.helpcenter != nil {
+			if user, err := authenticateUser(r, app); err == nil && user.ID > 0 {
+				r.RequestCtx.SetUserValue("user", amodels.User{
+					ID:        user.ID,
+					Email:     user.Email.String,
+					FirstName: user.FirstName,
+					LastName:  user.LastName,
+				})
+				return handler(r)
+			}
 		}
 
 		return r.SendErrorEnvelope(http.StatusUnauthorized, "unauthorized open escrow request", nil, envelope.UnauthorizedError)
@@ -174,6 +185,113 @@ func handlePublicEscrowSessionHandoff(r *fastglue.Request) error {
 		return sendErrorEnvelope(r, err)
 	}
 	return r.SendEnvelope(res)
+}
+
+// POST /api/v1/public/escrow/session/{uuid}/evaluate
+func handlePublicEscrowSessionEvaluate(r *fastglue.Request) error {
+	app := r.Context.(*App)
+	uuid := pathParamString(r, "uuid")
+	if uuid == "" {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.InputError, "conversation uuid is required", nil))
+	}
+	var req escrow.PublicEvaluateInput
+	if err := json.Unmarshal(r.RequestCtx.PostBody(), &req); err != nil {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.InputError, "invalid JSON payload", nil))
+	}
+	res, err := app.escrow.SubmitPublicEvaluation(app.ctx, uuid, req)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	return r.SendEnvelope(res)
+}
+
+// GET /api/v1/public/escrow/session/{uuid}/ws and GET /ws/escrow/{uuid}
+// Upgrades a public buyer/escrow session WebSocket that receives real-time
+// escrow_message, escrow_card, escrow_stage_update, escrow_handoff, and
+// escrow_participant_update broadcasts for the given conversation UUID.
+func handlePublicEscrowWS(r *fastglue.Request, hub *ws.Hub) error {
+	app := r.Context.(*App)
+	convUUID := pathParamString(r, "uuid")
+	if convUUID == "" {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.InputError, "conversation uuid is required", nil))
+	}
+
+	state, err := app.escrow.GetPublicSupportSession(app.ctx, convUUID)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+
+	if err := widgetUpgrader.Upgrade(r.RequestCtx, func(conn *websocket.Conn) {
+		c := &ws.Client{
+			ID:   0,
+			Hub:  hub,
+			Conn: conn,
+			Send: make(chan wsmodels.WSMessage, 128),
+		}
+		hub.SubscribePublicRoom(c, convUUID)
+		defer func() {
+			hub.UnsubscribePublicRoom(c)
+			_ = conn.Close()
+		}()
+
+		// Push initial connected state snapshot.
+		if initPayload, mErr := json.Marshal(wsmodels.Event{
+			Type:             "connected",
+			ConversationUUID: convUUID,
+			Data: map[string]any{
+				"mode":         state.Mode,
+				"room":         state.Room,
+				"participants": state.Participants,
+				"evaluation":   state.Evaluation,
+			},
+		}); mErr == nil {
+			c.SendMessage(initPayload, websocket.TextMessage)
+		}
+
+		// Read loop handles heartbeats and optional inbound public messages.
+		go func() {
+			conn.SetReadLimit(64 << 10)
+			_ = conn.SetReadDeadline(time.Now().Add(65 * time.Second))
+			conn.SetPongHandler(func(string) error {
+				return conn.SetReadDeadline(time.Now().Add(65 * time.Second))
+			})
+			for {
+				msgType, raw, rErr := conn.ReadMessage()
+				if rErr != nil || msgType != websocket.TextMessage {
+					break
+				}
+				_ = conn.SetReadDeadline(time.Now().Add(65 * time.Second))
+				trimmed := strings.TrimSpace(string(raw))
+				if trimmed == "ping" {
+					c.SendMessage([]byte("pong"), websocket.TextMessage)
+					continue
+				}
+				var frame struct {
+					Type string          `json:"type"`
+					Data json.RawMessage `json:"data"`
+				}
+				if json.Unmarshal(raw, &frame) != nil {
+					continue
+				}
+				switch frame.Type {
+				case "ping":
+					c.SendMessage([]byte(`{"type":"pong"}`), websocket.TextMessage)
+				case "message":
+					var msgIn escrow.PublicSessionMessageInput
+					if json.Unmarshal(frame.Data, &msgIn) == nil && strings.TrimSpace(msgIn.Content) != "" {
+						_, _ = app.escrow.SendPublicSessionMessage(app.ctx, convUUID, msgIn)
+					}
+				}
+			}
+			hub.UnsubscribePublicRoom(c)
+			_ = conn.Close()
+		}()
+
+		c.Serve()
+	}); err != nil {
+		app.lo.Error("error upgrading public escrow websocket", "conversation_uuid", convUUID, "error", err)
+	}
+	return nil
 }
 
 // POST /api/v1/open/escrow/rooms

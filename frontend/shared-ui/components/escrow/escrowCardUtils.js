@@ -57,6 +57,26 @@ export function formatPriceCents(priceCents) {
   })}`
 }
 
+/**
+ * Sign-aware market deviation formatter aligned with DESIGN.md v4.0.
+ * valuePct > 0 => 高于均价 +X%
+ * valuePct < 0 => 低于均价 X%
+ * valuePct === 0 => 持平同配均价
+ */
+export function formatMarketDeviation(valuePct) {
+  if (valuePct === null || valuePct === undefined || valuePct === '') return null
+  const num = Number(valuePct)
+  if (!Number.isFinite(num)) return null
+  const v = Math.round(num)
+  if (v > 0) {
+    return { label: `高于均价 +${v}%`, tone: 'warn', value: v }
+  }
+  if (v < 0) {
+    return { label: `低于均价 ${Math.abs(v)}%`, tone: 'ok', value: v }
+  }
+  return { label: '持平同配均价', tone: 'neutral', value: 0 }
+}
+
 export function getParticipantRoleMeta(role) {
   return PARTICIPANT_ROLES[role] || { label: role || '成员', tone: 'neutral' }
 }

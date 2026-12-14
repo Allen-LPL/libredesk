@@ -66,7 +66,15 @@ export const useUserStore = defineStore('user', () => {
         throw new Error('No user data found')
       }
     } catch (error) {
-      if (error.response?.status !== 401) {
+      if (error.response?.status === 401) {
+        if (typeof window !== 'undefined') {
+          const path = window.location.pathname || '/'
+          if (path !== '/' && path !== '/reset-password' && path !== '/set-password') {
+            const next = encodeURIComponent(path + (window.location.search || ''))
+            window.location.replace(`/?next=${next}`)
+          }
+        }
+      } else {
         emitter.emit(EMITTER_EVENTS.SHOW_TOAST, {
           variant: 'destructive',
           description: handleHTTPError(error).message

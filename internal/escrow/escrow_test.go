@@ -213,6 +213,19 @@ func (m *memoryStore) InsertMessage(_ context.Context, convID int64, msgType, st
 	return msg, nil
 }
 
+func (m *memoryStore) UpdateMessageMeta(_ context.Context, messageID int64, meta json.RawMessage) error {
+	for convID, list := range m.messages {
+		for i := range list {
+			if list[i].ID == messageID {
+				list[i].Meta = meta
+				m.messages[convID] = list
+				return nil
+			}
+		}
+	}
+	return ErrNotFound
+}
+
 func (m *memoryStore) ListRecentMessages(_ context.Context, convID int64, limit int) ([]RoomMessage, error) {
 	all := m.messages[convID]
 	if limit > 0 && len(all) > limit {
@@ -338,6 +351,16 @@ func (m *memoryStore) UpdateEscrowHandoffSummary(_ context.Context, convID int64
 		return nil
 	}
 	r.AIHandoffSummary = &summary
+	m.rooms[convID] = r
+	return nil
+}
+
+func (m *memoryStore) UpdateEscrowSnapshot(_ context.Context, convID int64, snapshot json.RawMessage) error {
+	r, ok := m.rooms[convID]
+	if !ok {
+		return nil
+	}
+	r.Snapshot = snapshot
 	m.rooms[convID] = r
 	return nil
 }
@@ -1007,5 +1030,104 @@ func TestCheckoutReusesPrivateInquiry(t *testing.T) {
 	in.OrderNo = "unrelated"
 	if _, err := svc.CreateEscrowRoom(ctx, in); err == nil {
 		t.Fatal("overwrote the previous order")
+	}
+}
+
+func TestSubmitPublicEvaluationPersistsAndBroadcasts(t *testing.T) {
+	ctx := context.Background()
+	store := newMemoryStore()
+	lo := logf.New(logf.Opts{})
+	hub := ws.NewHub(&lo, nil)
+	svc := NewService(store, hub, nil, &lo)
+
+	_, _ = svc.UpsertStaffIdentity(ctx, UpsertStaffInput{
+		UserID:      10,
+		StaffCode:   "YX-8801",
+		DisplayName: "游选小川",
+	})
+
+	detail, err := svc.CreateEscrowRoom(ctx, CreateEscrowRoomInput{
+		OrderNo:     "ORD-EVAL-01",
+		GameAlias:   "val",
+		ProductID:   501,
+		ProductCode: "VAL-501",
+		Title:       "无畏契约全套皮肤号",
+		PriceCents:  99900,
+		Buyer:       PartyInput{ExternalUserID: "buyer_eval_1", Name: "买家小李"},
+		Seller:      PartyInput{ExternalUserID: "seller_eval_1", Name: "卖家老张"},
+		AgentID:     10,
+	})
+	if err != nil {
+		t.Fatalf("CreateEscrowRoom failed: %v", err)
+	}
+
+	// Reject out-of-range scores.
+	if _, err := svc.SubmitPublicEvaluation(ctx, detail.ConversationUUID, PublicEvaluateInput{Score: 0}); err == nil {
+		t.Fatal("expected error for score=0")
+	}
+	if _, err := svc.SubmitPublicEvaluation(ctx, detail.ConversationUUID, PublicEvaluateInput{Score: 6}); err == nil {
+		t.Fatal("expected error for score=6")
+	}
+
+	pubClient := &ws.Client{ID: 0, Hub: hub, Send: make(chan wsmodels.WSMessage, 8)}
+	hub.SubscribePublicRoom(pubClient, detail.ConversationUUID)
+
+	evalRes, err := svc.SubmitPublicEvaluation(ctx, detail.ConversationUUID, PublicEvaluateInput{
+		Score:   5,
+		Comment: "验号换绑非常快，专业放心",
+	})
+	if err != nil {
+		t.Fatalf("SubmitPublicEvaluation failed: %v", err)
+	}
+	if !evalRes.Evaluation.Submitted || evalRes.Evaluation.Score != 5 || evalRes.Evaluation.StaffCode != "YX-8801" {
+		t.Fatalf("unexpected eval result: %+v", evalRes.Evaluation)
+	}
+	if evalRes.CardMessage == nil || !strings.Contains(string(evalRes.CardMessage.Meta), `"submitted":true`) {
+		t.Fatalf("expected persisted eval card message with submitted=true, got %+v", evalRes.CardMessage)
+	}
+	if len(pubClient.Send) != 1 {
+		t.Fatalf("expected public WS subscriber to receive eval card broadcast, got %d", len(pubClient.Send))
+	}
+
+	// Reload public session and verify persisted evaluation is returned.
+	reloaded, err := svc.GetPublicSupportSession(ctx, detail.ConversationUUID)
+	if err != nil {
+		t.Fatalf("GetPublicSupportSession failed: %v", err)
+	}
+	if reloaded.Evaluation == nil || reloaded.Evaluation.Score != 5 || reloaded.Evaluation.Comment != "验号换绑非常快，专业放心" {
+		t.Fatalf("expected persisted evaluation on reload, got %+v", reloaded.Evaluation)
+	}
+}
+
+func TestAllGameAliasesAndArbitraryAliasHandling(t *testing.T) {
+	expected := map[string]string{
+		"wzry":        "王者荣耀",
+		"hpjy":        "和平精英",
+		"ys":          "原神",
+		"lol":         "英雄联盟",
+		"val":         "无畏契约",
+		"mc":          "鸣潮",
+		"sr":          "崩坏：星穹铁道",
+		"zzz":         "绝区零",
+		"cfm":         "穿越火线：枪战王者",
+		"yj":          "永劫无间",
+		"hyrz":        "火影忍者",
+		"sjz":         "三角洲行动",
+		"custom_game": "custom_game",
+		"":            "游戏账号",
+	}
+	for alias, want := range expected {
+		if got := gameDisplayName(alias); got != want {
+			t.Fatalf("gameDisplayName(%q) = %q, want %q", alias, got, want)
+		}
+		pack := BuildCopilotPack(StageVerify, alias, "CODE-1", "ORD-1", 50000, nil)
+		if len(pack.Checklist) < 3 {
+			t.Fatalf("BuildCopilotPack(%q) returned fewer than 3 checklist items", alias)
+		}
+	}
+
+	longAlias := strings.Repeat("a", 50)
+	if got := normalizeGameAlias(longAlias); len([]rune(got)) != 32 {
+		t.Fatalf("expected normalizeGameAlias to cap at 32 runes, got %d", len([]rune(got)))
 	}
 }

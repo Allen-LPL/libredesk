@@ -151,7 +151,7 @@ onMounted(() => {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2">
-          <BadgeCheck class="size-5 text-[#FF5A1F]" aria-hidden="true" />
+          <BadgeCheck class="size-5 text-[#059669] dark:text-[#10B981]" aria-hidden="true" />
           <h2 class="text-lg font-extrabold tracking-tight text-foreground">
             官方客服工号与防诈骗核验管理
           </h2>
@@ -247,7 +247,7 @@ onMounted(() => {
         <Button
           type="submit"
           size="sm"
-          class="h-8 w-full rounded-[4px] bg-[#FF5A1F] text-white hover:bg-[#E64810] whitespace-nowrap font-semibold"
+          class="h-8 w-full rounded-[8px] bg-[#F5B82E] text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0 font-bold"
           :disabled="saving"
         >
           <Plus class="mr-1.5 size-3.5" />
@@ -283,7 +283,7 @@ onMounted(() => {
             class="rounded-[4px] border p-2 text-xs"
             :class="
               verifyResult.verified
-                ? 'border-[#10B981]/30 bg-[#10B981]/10 text-[#10B981]'
+                ? 'border-[#10B981]/30 bg-[#10B981]/12 text-[#047857] dark:text-[#34D399]'
                 : 'border-[#EF4444]/30 bg-[#EF4444]/10 text-[#EF4444]'
             "
           >
@@ -322,7 +322,7 @@ onMounted(() => {
                 </td>
               </tr>
               <tr v-for="item in staffList" :key="item.id || item.staff_code" class="hover:bg-muted/30">
-                <td class="px-4 py-3 font-mono font-bold text-[#C9974D] tabular-nums whitespace-nowrap">
+                <td class="px-4 py-3 font-mono font-bold text-[#B45309] dark:text-[#F5B82E] tabular-nums whitespace-nowrap">
                   {{ item.staff_code }}
                 </td>
                 <td class="px-4 py-3 whitespace-nowrap">
@@ -340,7 +340,7 @@ onMounted(() => {
                     class="inline-flex items-center gap-1 rounded-[2px] border px-2 py-0.5 text-[11px] font-semibold"
                     :class="
                       item.is_active
-                        ? 'border-[#10B981]/30 bg-[#10B981]/15 text-[#10B981]'
+                        ? 'border-[#10B981]/30 bg-[#10B981]/12 text-[#047857] dark:text-[#34D399]'
                         : 'border-border bg-muted text-muted-foreground'
                     "
                   >

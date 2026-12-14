@@ -15,6 +15,7 @@ import {
 import {
   ESCROW_CARD_TYPES,
   ESCROW_STAGE_CANCELED,
+  formatMarketDeviation,
   formatPriceCents,
   getEscrowStageLabel,
   isSafeHttpUrl
@@ -64,6 +65,16 @@ const stageToneClass = computed(() => {
 })
 
 const formattedPrice = computed(() => formatPriceCents(data.value.price_cents))
+
+const marketDeviation = computed(() => {
+  const raw =
+    data.value.value_pct !== undefined
+      ? data.value.value_pct
+      : data.value.valuePct !== undefined
+        ? data.value.valuePct
+        : data.value.market_deviation_pct
+  return formatMarketDeviation(raw)
+})
 
 const keyQuestions = computed(() =>
   Array.isArray(data.value.key_questions) ? data.value.key_questions.filter(Boolean) : []
@@ -223,6 +234,13 @@ function onOpenExternal(url, cardType) {
 
         <div class="yx-price-row">
           <span class="yx-price yx-mono">{{ formattedPrice }}</span>
+          <span
+            v-if="marketDeviation"
+            class="yx-badge yx-mono"
+            :class="`yx-badge--${marketDeviation.tone}`"
+          >
+            {{ marketDeviation.label }}
+          </span>
           <span v-if="data.insurance_label" class="yx-badge yx-badge--ok">
             {{ data.insurance_label }}
           </span>
@@ -272,6 +290,13 @@ function onOpenExternal(url, cardType) {
 
         <div class="yx-price-row">
           <span class="yx-price yx-mono">{{ formattedPrice }}</span>
+          <span
+            v-if="marketDeviation"
+            class="yx-badge yx-mono"
+            :class="`yx-badge--${marketDeviation.tone}`"
+          >
+            {{ marketDeviation.label }}
+          </span>
           <span v-if="data.server_label" class="yx-badge yx-badge--neutral">
             {{ data.server_label }}
           </span>
@@ -451,34 +476,42 @@ function onOpenExternal(url, cardType) {
 
 <style scoped>
 .yx-escrow-card {
+  /* DESIGN.md v4.0 Light (Global Daylight Alabaster) */
   --yx-card-bg: #ffffff;
-  --yx-card-surface: #f4f4f5;
-  --yx-card-elevated: #efeff1;
-  --yx-card-border: #e5e5e5;
-  --yx-card-border-strong: #d4d4d4;
-  --yx-text-main: #0a0a0a;
-  --yx-text-secondary: #52525b;
-  --yx-text-muted: #71717a;
-  --yx-primary: #ff5a1f;
-  --yx-primary-hover: #e64810;
-  --yx-primary-soft: rgba(255, 90, 31, 0.12);
-  --yx-gold: #c9974d;
-  --yx-gold-soft: rgba(201, 151, 77, 0.14);
-  --yx-ok: #10b981;
-  --yx-ok-soft: rgba(16, 185, 129, 0.13);
-  --yx-warn: #d97706;
-  --yx-warn-soft: rgba(217, 119, 6, 0.13);
+  --yx-card-surface: #f4f6fa;
+  --yx-card-elevated: #f1f5f9;
+  --yx-card-border: #e6ecf4;
+  --yx-card-border-strong: #cbd5e1;
+  --yx-text-main: #0f172a;
+  --yx-text-secondary: #475569;
+  --yx-text-muted: #64748b;
+  --yx-primary: #059669;
+  --yx-primary-hi: #047857;
+  --yx-primary-soft: rgba(5, 150, 105, 0.1);
+  --yx-primary-line: rgba(5, 150, 105, 0.28);
+  --yx-gold: #f5b82e;
+  --yx-gold-hover: #e5a61c;
+  --yx-gold-ink: #0b0e14;
+  --yx-gold-text: #b45309;
+  --yx-gold-soft: rgba(245, 184, 46, 0.14);
+  --yx-price-ink: #0f172a;
+  --yx-ok: #059669;
+  --yx-ok-soft: rgba(5, 150, 105, 0.1);
+  --yx-warn: #b45309;
+  --yx-warn-soft: rgba(245, 158, 11, 0.12);
   --yx-danger: #ef4444;
-  --yx-danger-soft: rgba(239, 68, 68, 0.13);
+  --yx-danger-soft: rgba(239, 68, 68, 0.12);
 
   width: 100%;
   min-width: 240px;
   max-width: 360px;
-  border-radius: 6px;
+  border-radius: 14px;
   border: 1px solid var(--yx-card-border);
   background: var(--yx-card-bg);
   color: var(--yx-text-main);
-  font-family: 'Geist', 'HarmonyOS Sans SC', 'PingFang SC', -apple-system, 'Microsoft YaHei', sans-serif;
+  font-family:
+    'Plus Jakarta Sans', 'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', -apple-system, sans-serif;
   overflow: hidden;
   text-align: left;
 }
@@ -486,42 +519,91 @@ function onOpenExternal(url, cardType) {
 :global(.dark) .yx-escrow-card,
 :global([data-theme='dark']) .yx-escrow-card,
 .yx-escrow-card[data-theme='dark'] {
-  --yx-card-bg: #16171b;
-  --yx-card-surface: #121215;
-  --yx-card-elevated: #1f2128;
-  --yx-card-border: #262626;
-  --yx-card-border-strong: #404040;
-  --yx-text-main: #fafafa;
-  --yx-text-secondary: #a1a6b4;
-  --yx-text-muted: #717684;
+  /* DESIGN.md v4.0 Dark (Obsidian × TradeShield Emerald × Sovereign Gold) */
+  --yx-card-bg: #121722;
+  --yx-card-surface: #171e2c;
+  --yx-card-elevated: #1d2638;
+  --yx-card-border: rgba(255, 255, 255, 0.08);
+  --yx-card-border-strong: rgba(255, 255, 255, 0.14);
+  --yx-text-main: #f8fafc;
+  --yx-text-secondary: #9aa6bc;
+  --yx-text-muted: #64748b;
+  --yx-primary: #10b981;
+  --yx-primary-hi: #34d399;
+  --yx-primary-soft: rgba(16, 185, 129, 0.12);
+  --yx-primary-line: rgba(16, 185, 129, 0.32);
+  --yx-gold: #f5b82e;
+  --yx-gold-hover: #ffca4b;
+  --yx-gold-ink: #0b0e14;
+  --yx-gold-text: #f5b82e;
+  --yx-gold-soft: rgba(245, 184, 46, 0.14);
+  --yx-price-ink: #f5b82e;
+  --yx-ok: #34d399;
+  --yx-ok-soft: rgba(16, 185, 129, 0.12);
+  --yx-warn: #f59e0b;
+  --yx-warn-soft: rgba(245, 158, 11, 0.14);
+  --yx-danger: #ef4444;
+  --yx-danger-soft: rgba(239, 68, 68, 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
   .yx-escrow-card:not([data-theme='light']) {
-    --yx-card-bg: #16171b;
-    --yx-card-surface: #121215;
-    --yx-card-elevated: #1f2128;
-    --yx-card-border: #262626;
-    --yx-card-border-strong: #404040;
-    --yx-text-main: #fafafa;
-    --yx-text-secondary: #a1a6b4;
-    --yx-text-muted: #717684;
+    --yx-card-bg: #121722;
+    --yx-card-surface: #171e2c;
+    --yx-card-elevated: #1d2638;
+    --yx-card-border: rgba(255, 255, 255, 0.08);
+    --yx-card-border-strong: rgba(255, 255, 255, 0.14);
+    --yx-text-main: #f8fafc;
+    --yx-text-secondary: #9aa6bc;
+    --yx-text-muted: #64748b;
+    --yx-primary: #10b981;
+    --yx-primary-hi: #34d399;
+    --yx-primary-soft: rgba(16, 185, 129, 0.12);
+    --yx-primary-line: rgba(16, 185, 129, 0.32);
+    --yx-gold: #f5b82e;
+    --yx-gold-hover: #ffca4b;
+    --yx-gold-ink: #0b0e14;
+    --yx-gold-text: #f5b82e;
+    --yx-gold-soft: rgba(245, 184, 46, 0.14);
+    --yx-price-ink: #f5b82e;
+    --yx-ok: #34d399;
+    --yx-ok-soft: rgba(16, 185, 129, 0.12);
+    --yx-warn: #f59e0b;
+    --yx-warn-soft: rgba(245, 158, 11, 0.14);
+    --yx-danger: #ef4444;
+    --yx-danger-soft: rgba(239, 68, 68, 0.14);
   }
 }
 
 .yx-escrow-card[data-theme='light'] {
   --yx-card-bg: #ffffff;
-  --yx-card-surface: #f4f4f5;
-  --yx-card-elevated: #efeff1;
-  --yx-card-border: #e5e5e5;
-  --yx-card-border-strong: #d4d4d4;
-  --yx-text-main: #0a0a0a;
-  --yx-text-secondary: #52525b;
-  --yx-text-muted: #71717a;
+  --yx-card-surface: #f4f6fa;
+  --yx-card-elevated: #f1f5f9;
+  --yx-card-border: #e6ecf4;
+  --yx-card-border-strong: #cbd5e1;
+  --yx-text-main: #0f172a;
+  --yx-text-secondary: #475569;
+  --yx-text-muted: #64748b;
+  --yx-primary: #059669;
+  --yx-primary-hi: #047857;
+  --yx-primary-soft: rgba(5, 150, 105, 0.1);
+  --yx-primary-line: rgba(5, 150, 105, 0.28);
+  --yx-gold: #f5b82e;
+  --yx-gold-hover: #e5a61c;
+  --yx-gold-ink: #0b0e14;
+  --yx-gold-text: #b45309;
+  --yx-gold-soft: rgba(245, 184, 46, 0.14);
+  --yx-price-ink: #0f172a;
+  --yx-ok: #059669;
+  --yx-ok-soft: rgba(5, 150, 105, 0.1);
+  --yx-warn: #b45309;
+  --yx-warn-soft: rgba(245, 158, 11, 0.12);
+  --yx-danger: #ef4444;
+  --yx-danger-soft: rgba(239, 68, 68, 0.12);
 }
 
 .yx-mono {
-  font-family: 'Geist Mono', 'DIN Alternate', 'HarmonyOS Sans SC', monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
 
@@ -554,12 +636,12 @@ function onOpenExternal(url, cardType) {
 
 .yx-card-icon--primary {
   background: var(--yx-primary-soft);
-  color: var(--yx-primary);
+  color: var(--yx-primary-hi);
 }
 
 .yx-card-icon--gold {
   background: var(--yx-gold-soft);
-  color: var(--yx-gold);
+  color: var(--yx-gold-text);
 }
 
 .yx-card-icon--ok {
@@ -610,7 +692,7 @@ function onOpenExternal(url, cardType) {
   font-size: 20px;
   font-weight: 900;
   line-height: 1.05;
-  color: var(--yx-primary);
+  color: var(--yx-price-ink);
   letter-spacing: -0.02em;
 }
 
@@ -618,22 +700,24 @@ function onOpenExternal(url, cardType) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
-  border-radius: 2px;
+  padding: 2px 7px;
+  border-radius: 8px;
   font-size: 11px;
   font-weight: 600;
   line-height: 1.3;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .yx-badge--primary {
   background: var(--yx-primary-soft);
-  color: var(--yx-primary);
+  color: var(--yx-primary-hi);
+  border: 1px solid var(--yx-primary-line);
 }
 
 .yx-badge--gold {
   background: var(--yx-gold-soft);
-  color: var(--yx-gold);
+  color: var(--yx-gold-text);
 }
 
 .yx-badge--ok {
@@ -777,13 +861,15 @@ function onOpenExternal(url, cardType) {
 .yx-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
-  border-radius: 4px;
+  padding: 2px 8px;
+  border-radius: 8px;
   background: var(--yx-card-elevated);
   border: 1px solid var(--yx-card-border);
   color: var(--yx-text-secondary);
   font-size: 11px;
   font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .yx-sign-pills {
@@ -797,16 +883,18 @@ function onOpenExternal(url, cardType) {
   align-items: center;
   gap: 4px;
   padding: 3px 8px;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 11px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: 1px solid var(--yx-card-border);
 }
 
 .yx-sign-pill--done {
   background: var(--yx-ok-soft);
   color: var(--yx-ok);
-  border-color: rgba(16, 185, 129, 0.3);
+  border-color: var(--yx-primary-line);
 }
 
 .yx-sign-pill--pending {
@@ -845,8 +933,8 @@ function onOpenExternal(url, cardType) {
 }
 
 .yx-star-btn.is-active {
-  color: var(--yx-gold);
-  border-color: rgba(201, 151, 77, 0.45);
+  color: var(--yx-gold-text);
+  border-color: rgba(245, 184, 46, 0.45);
 }
 
 .yx-star-btn:disabled {
@@ -905,11 +993,12 @@ function onOpenExternal(url, cardType) {
   justify-content: center;
   gap: 5px;
   padding: 6px 12px;
-  border-radius: 4px;
+  border-radius: 8px;
   font-size: 12px;
   font-weight: 700;
   text-decoration: none;
   white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
 }
@@ -925,12 +1014,12 @@ function onOpenExternal(url, cardType) {
 
 .yx-btn--primary {
   border: 1px solid transparent;
-  background: var(--yx-primary);
-  color: #ffffff;
+  background: var(--yx-gold);
+  color: var(--yx-gold-ink);
 }
 
 .yx-btn--primary:hover:not(:disabled) {
-  background: var(--yx-primary-hover);
+  background: var(--yx-gold-hover);
 }
 
 .yx-btn--outline {
@@ -941,6 +1030,6 @@ function onOpenExternal(url, cardType) {
 
 .yx-btn--outline:hover {
   border-color: var(--yx-primary);
-  color: var(--yx-primary);
+  color: var(--yx-primary-hi);
 }
 </style>

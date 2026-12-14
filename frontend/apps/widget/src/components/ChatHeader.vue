@@ -16,7 +16,7 @@
     <div class="flex items-center gap-1.5 ml-auto shrink-0">
       <span
         v-if="widgetStore.escrowMode === 'escrow' || widgetStore.escrowMode === 'human'"
-        class="inline-flex items-center gap-1 rounded-[2px] border border-[#10B981]/30 bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#10B981] whitespace-nowrap"
+        class="inline-flex items-center gap-1 rounded-[8px] border border-[#10B981]/30 bg-[#10B981]/12 px-2 py-0.5 text-[11px] font-semibold text-[#047857] dark:text-[#34D399] whitespace-nowrap shrink-0"
       >
         <ShieldCheck class="size-3" aria-hidden="true" />
         {{ widgetStore.escrowMode === 'escrow' ? '3人担保群' : '真人专服' }}
@@ -25,7 +25,7 @@
         v-else
         type="button"
         size="sm"
-        class="h-7 rounded-[4px] bg-[#FF5A1F] px-2.5 text-[11px] font-semibold text-white hover:bg-[#E64810] whitespace-nowrap"
+        class="h-7 rounded-[8px] bg-[#F5B82E] px-2.5 text-[11px] font-bold text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0"
         :disabled="handoffLoading"
         @click="$emit('handoffEscrow')"
       >

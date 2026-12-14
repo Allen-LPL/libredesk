@@ -153,6 +153,7 @@ type ProductCard struct {
 	ServerLabel string   `json:"server_label"`
 	Highlights  []string `json:"highlights"`
 	URL         string   `json:"url"`
+	ValuePct    *float64 `json:"value_pct,omitempty"`
 }
 
 // ContractCard is the structured payload for yx_contract_card.
@@ -400,6 +401,7 @@ type ProductContext struct {
 	Highlights     []string       `json:"highlights,omitempty"`
 	InsuranceLabel string         `json:"insurance_label,omitempty"`
 	URL            string         `json:"url,omitempty"`
+	ValuePct       *float64       `json:"value_pct,omitempty"`
 	Extra          map[string]any `json:"extra,omitempty"`
 }
 
@@ -654,10 +656,38 @@ type PublicSessionState struct {
 	Participants     []Participant   `json:"participants"`
 	Messages         []RoomMessage   `json:"messages"`
 	AIReply          *RoomMessage    `json:"ai_reply,omitempty"`
+	Evaluation       *EvalRecord     `json:"evaluation,omitempty"`
 }
 
 type PublicSessionMessageResult struct {
 	Mode    string       `json:"mode"`
 	Message *RoomMessage `json:"message"`
 	AIReply *RoomMessage `json:"ai_reply,omitempty"`
+}
+
+// EvalRecord stores a persisted buyer satisfaction rating for a support/escrow session.
+type EvalRecord struct {
+	OrderNo     string `json:"order_no,omitempty"`
+	AgentName   string `json:"agent_name,omitempty"`
+	StaffCode   string `json:"staff_code,omitempty"`
+	Score       int    `json:"score"`
+	Comment     string `json:"comment,omitempty"`
+	Submitted   bool   `json:"submitted"`
+	SubmittedAt string `json:"submitted_at"`
+}
+
+type PublicEvaluateInput struct {
+	Score     int    `json:"score"`
+	Rating    int    `json:"rating,omitempty"`
+	Comment   string `json:"comment,omitempty"`
+	Feedback  string `json:"feedback,omitempty"`
+	OrderNo   string `json:"order_no,omitempty"`
+	AgentName string `json:"agent_name,omitempty"`
+	StaffCode string `json:"staff_code,omitempty"`
+}
+
+type PublicEvaluateResult struct {
+	ConversationUUID string       `json:"conversation_uuid"`
+	Evaluation       EvalRecord   `json:"evaluation"`
+	CardMessage      *RoomMessage `json:"card_message,omitempty"`
 }

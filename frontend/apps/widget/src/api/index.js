@@ -179,6 +179,8 @@ const sendPublicEscrowMessage = (uuid, data) =>
   http.post(`/api/v1/public/escrow/session/${uuid}/messages`, data)
 const handoffPublicEscrowSession = (uuid, data = {}) =>
   http.post(`/api/v1/public/escrow/session/${uuid}/handoff`, data, { timeout: 120000 })
+const evaluatePublicEscrowSession = (uuid, data) =>
+  http.post(`/api/v1/public/escrow/session/${uuid}/evaluate`, data)
 const verifyStaffIdentity = (params) => http.get('/api/v1/public/staff/verify', { params })
 
 export default {
@@ -206,5 +208,6 @@ export default {
   getPublicEscrowSession,
   sendPublicEscrowMessage,
   handoffPublicEscrowSession,
+  evaluatePublicEscrowSession,
   verifyStaffIdentity
 }

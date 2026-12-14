@@ -14,18 +14,18 @@
       class="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-1.5 text-xs"
     >
       <div class="flex items-center gap-1.5 min-w-0">
-        <Package class="size-3.5 shrink-0 text-[#FF5A1F]" aria-hidden="true" />
+        <Package class="size-3.5 shrink-0 text-[#059669] dark:text-[#10B981]" aria-hidden="true" />
         <span class="truncate font-medium text-foreground">{{ contextLinkSummary.title }}</span>
         <span
           v-if="contextLinkSummary.productCode"
-          class="shrink-0 rounded-[2px] border border-border bg-background px-1 py-0.5 text-[10px] text-muted-foreground yx-tabular-nums"
+          class="shrink-0 rounded-[6px] border border-border bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground yx-tabular-nums whitespace-nowrap"
         >
           {{ contextLinkSummary.productCode }}
         </span>
       </div>
       <span
         v-if="contextLinkSummary.priceText"
-        class="shrink-0 font-bold text-[#FF5A1F] yx-tabular-nums"
+        class="shrink-0 font-bold text-[#B45309] dark:text-[#F5B82E] yx-tabular-nums whitespace-nowrap"
       >
         {{ contextLinkSummary.priceText }}
       </span>
@@ -278,9 +278,12 @@ const handleEvalSubmit = async ({ message, evalPayload }) => {
     }
   })
   try {
-    await api.sendPublicEscrowMessage(convUUID, {
-      content: `已完成交易服务评价：${evalPayload.score} 分${evalPayload.comment ? `（${evalPayload.comment}）` : ''}`,
-      sender_role: 'buyer'
+    await api.evaluatePublicEscrowSession(convUUID, {
+      score: evalPayload.score,
+      comment: evalPayload.comment || '',
+      order_no: evalPayload.order_no || '',
+      agent_name: evalPayload.agent_name || '',
+      staff_code: evalPayload.staff_code || ''
     })
   } catch {
     // Evaluation state is already reflected locally.

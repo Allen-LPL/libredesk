@@ -20,9 +20,9 @@
                 throw new Error('inboxID is required');
             }
 
-            this.IFRAME_BORDER_RADIUS = '6px';
-            this.IFRAME_BOX_SHADOW = 'rgba(10, 10, 10, 0.42) 0px 10px 28px 0px';
-            this.LAUNCHER_DROP_SHADOW = 'drop-shadow(rgba(10, 10, 10, 0.36) 0px 2px 10px)';
+            this.IFRAME_BORDER_RADIUS = '14px';
+            this.IFRAME_BOX_SHADOW = 'rgba(11, 14, 20, 0.45) 0px 12px 32px 0px';
+            this.LAUNCHER_DROP_SHADOW = 'drop-shadow(rgba(11, 14, 20, 0.36) 0px 4px 12px)';
             this.IFRAME_WIDTH = '400px';
             this.IFRAME_HEIGHT = '700px';
             this.EXPANDED_WIDTH = '750px';
@@ -224,9 +224,9 @@
                 // Relative luminance per WCAG, gamma-corrected so the 0.179 threshold
                 // reflects perceived brightness instead of raw sRGB values.
                 var L = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                return L > 0.179 ? '#000000' : '#ffffff';
+                return L > 0.179 ? '#0B0E14' : '#F8FAFC';
             } catch (e) {
-                return '#ffffff';
+                return '#F8FAFC';
             }
         }
 
@@ -399,7 +399,7 @@
 
         launcherColor () {
             const branding = this.branding();
-            return branding.launcher?.color || branding.colors?.primary || '#FF5A1F';
+            return branding.launcher?.color || branding.colors?.primary || '#10B981';
         }
 
         applyLauncherTheme () {

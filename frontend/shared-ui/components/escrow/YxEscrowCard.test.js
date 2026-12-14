@@ -5,6 +5,7 @@ import {
   YxEscrowCard,
   ESCROW_CARD_TYPES,
   extractEscrowCard,
+  formatMarketDeviation,
   formatPriceCents,
   canTransitionEscrowStage
 } from './index'
@@ -72,6 +73,13 @@ describe('escrowCardUtils', () => {
     expect(canTransitionEscrowStage(5, 9)).toBe(false)
     expect(canTransitionEscrowStage(9, 2)).toBe(false)
   })
+
+  it('formats positive and negative market deviation signs accurately', () => {
+    expect(formatMarketDeviation(12)).toEqual({ label: '高于均价 +12%', tone: 'warn', value: 12 })
+    expect(formatMarketDeviation(-18)).toEqual({ label: '低于均价 18%', tone: 'ok', value: -18 })
+    expect(formatMarketDeviation(0)).toEqual({ label: '持平同配均价', tone: 'neutral', value: 0 })
+    expect(formatMarketDeviation(undefined)).toBeNull()
+  })
 })
 
 describe('YxEscrowCard renders all 5 card types in dark and light themes', () => {
@@ -138,12 +146,14 @@ describe('YxEscrowCard renders all 5 card types in dark and light themes', () =>
         price_cents: 199900,
         server_label: '天空岛官服',
         highlights: ['可二次实名', '零封号记录'],
+        value_pct: -14,
         url: 'https://example.com/account/yuanshen/901'
       }
     })
 
     expect(el.textContent).toContain('YS-3012')
     expect(el.textContent).toContain('¥1,999.00')
+    expect(el.textContent).toContain('低于均价 14%')
     expect(el.textContent).toContain('天空岛官服')
     expect(el.textContent).toContain('可二次实名')
     const anchor = el.querySelector('a')

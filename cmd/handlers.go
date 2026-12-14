@@ -359,6 +359,14 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 	g.OPTIONS("/api/v1/public/escrow/session/{uuid}/messages", handleEscrowCORSOptions)
 	g.POST("/api/v1/public/escrow/session/{uuid}/handoff", rateLimit(publicEscrowCORS(handlePublicEscrowSessionHandoff), "public"))
 	g.OPTIONS("/api/v1/public/escrow/session/{uuid}/handoff", handleEscrowCORSOptions)
+	g.POST("/api/v1/public/escrow/session/{uuid}/evaluate", rateLimit(publicEscrowCORS(handlePublicEscrowSessionEvaluate), "public"))
+	g.OPTIONS("/api/v1/public/escrow/session/{uuid}/evaluate", handleEscrowCORSOptions)
+	g.GET("/api/v1/public/escrow/session/{uuid}/ws", rateLimit(func(r *fastglue.Request) error {
+		return handlePublicEscrowWS(r, hub)
+	}, "public"))
+	g.GET("/ws/escrow/{uuid}", rateLimit(func(r *fastglue.Request) error {
+		return handlePublicEscrowWS(r, hub)
+	}, "public"))
 
 	// OpenAPI escrow room bootstrap (trade backend / checkout).
 	g.POST("/api/v1/open/escrow/rooms", escrowOpenAuth(handleOpenCreateEscrowRoom))
@@ -450,19 +458,29 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 		g.HEAD(path, h)
 	}
 
-	// Frontend pages.
+	// Frontend pages (SPA fallback routes for direct browser loads/reloads).
 	getAndHead("/", helpCenterHostHome(notAuthPage(serveIndexPage)))
 	g.GET("/widget", validateWidgetInbox(serveWidgetIndexPage))
-	g.GET("/inboxes/{all:*}", authPage(serveIndexPage))
-	g.GET("/teams/{all:*}", authPage(serveIndexPage))
-	g.GET("/views/{all:*}", authPage(serveIndexPage))
-	g.GET("/admin/{all:*}", authPage(serveIndexPage))
-	g.GET("/contacts/{all:*}", authPage(serveIndexPage))
-	g.GET("/reports/{all:*}", authPage(serveIndexPage))
-	g.GET("/account/{all:*}", authPage(serveIndexPage))
-	g.GET("/escrow-alerts", authPage(serveIndexPage))
-	g.GET("/escrow-alerts/{all:*}", authPage(serveIndexPage))
-	g.GET("/settings/{all:*}", authPage(serveIndexPage))
+	g.GET("/inboxes", spaPage(serveIndexPage))
+	g.GET("/inboxes/{all:*}", spaPage(serveIndexPage))
+	g.GET("/conversations", spaPage(serveIndexPage))
+	g.GET("/conversations/{all:*}", spaPage(serveIndexPage))
+	g.GET("/teams", spaPage(serveIndexPage))
+	g.GET("/teams/{all:*}", spaPage(serveIndexPage))
+	g.GET("/views", spaPage(serveIndexPage))
+	g.GET("/views/{all:*}", spaPage(serveIndexPage))
+	g.GET("/admin", spaPage(serveIndexPage))
+	g.GET("/admin/{all:*}", spaPage(serveIndexPage))
+	g.GET("/contacts", spaPage(serveIndexPage))
+	g.GET("/contacts/{all:*}", spaPage(serveIndexPage))
+	g.GET("/reports", spaPage(serveIndexPage))
+	g.GET("/reports/{all:*}", spaPage(serveIndexPage))
+	g.GET("/account", spaPage(serveIndexPage))
+	g.GET("/account/{all:*}", spaPage(serveIndexPage))
+	g.GET("/escrow-alerts", spaPage(serveIndexPage))
+	g.GET("/escrow-alerts/{all:*}", spaPage(serveIndexPage))
+	g.GET("/settings", spaPage(serveIndexPage))
+	g.GET("/settings/{all:*}", spaPage(serveIndexPage))
 	g.GET("/reset-password", notAuthPage(serveIndexPage))
 	g.GET("/set-password", notAuthPage(serveIndexPage))
 

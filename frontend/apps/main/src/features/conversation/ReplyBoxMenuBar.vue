@@ -130,15 +130,15 @@
         <DropdownMenuContent align="start">
           <DropdownMenuLabel>担保交易结构化卡片</DropdownMenuLabel>
           <DropdownMenuItem @click="openEscrowCard('yx_order_card')">
-            <ShieldCheck class="mr-2 h-4 w-4 text-[#FF5A1F]" />
+            <ShieldCheck class="mr-2 h-4 w-4 text-[#059669] dark:text-[#10B981]" />
             推送担保订单卡
           </DropdownMenuItem>
           <DropdownMenuItem @click="openEscrowCard('yx_product_card')">
-            <Package class="mr-2 h-4 w-4 text-[#C9974D]" />
+            <Package class="mr-2 h-4 w-4 text-[#B45309] dark:text-[#F5B82E]" />
             推送商品资产卡
           </DropdownMenuItem>
           <DropdownMenuItem @click="openEscrowCard('yx_contract_card')">
-            <FileSignature class="mr-2 h-4 w-4 text-[#C9974D]" />
+            <FileSignature class="mr-2 h-4 w-4 text-[#B45309] dark:text-[#F5B82E]" />
             推送法大大合同卡
           </DropdownMenuItem>
           <DropdownMenuItem @click="openEscrowCard('yx_eval_card')">

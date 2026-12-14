@@ -65,8 +65,12 @@ const modeLabel = computed(() => {
 })
 
 const modeToneClass = computed(() => {
-  if (escrowStore.mode === 'escrow') return 'bg-[#FF5A1F]/15 text-[#FF5A1F] border-[#FF5A1F]/30'
-  if (escrowStore.mode === 'human') return 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30'
+  if (escrowStore.mode === 'escrow') {
+    return 'bg-[#10B981]/12 text-[#047857] dark:text-[#34D399] border-[#10B981]/30'
+  }
+  if (escrowStore.mode === 'human') {
+    return 'bg-[#F5B82E]/15 text-[#B45309] dark:text-[#F5B82E] border-[#F5B82E]/35'
+  }
   return 'bg-muted text-muted-foreground border-border'
 })
 
@@ -408,10 +412,18 @@ function insertDraftReply(draft) {
 
 function roleBadgeClasses(role) {
   const tone = getParticipantRoleMeta(role).tone
-  if (tone === 'primary') return 'bg-[#FF5A1F]/15 text-[#FF5A1F] border-[#FF5A1F]/30'
-  if (tone === 'gold') return 'bg-[#C9974D]/15 text-[#C9974D] border-[#C9974D]/30'
-  if (tone === 'ok') return 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30'
-  if (tone === 'warn') return 'bg-[#D97706]/15 text-[#D97706] border-[#D97706]/30'
+  if (tone === 'primary') {
+    return 'bg-[#10B981]/12 text-[#047857] dark:text-[#34D399] border-[#10B981]/30'
+  }
+  if (tone === 'gold') {
+    return 'bg-[#F5B82E]/15 text-[#B45309] dark:text-[#F5B82E] border-[#F5B82E]/35'
+  }
+  if (tone === 'ok') {
+    return 'bg-[#10B981]/12 text-[#059669] dark:text-[#34D399] border-[#10B981]/30'
+  }
+  if (tone === 'warn') {
+    return 'bg-[#F59E0B]/15 text-[#B45309] dark:text-[#F59E0B] border-[#F59E0B]/30'
+  }
   return 'bg-muted text-muted-foreground border-border'
 }
 
@@ -433,7 +445,7 @@ onUnmounted(() => {
     <!-- Top Status Header -->
     <div class="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
       <div class="flex items-center gap-1.5 min-w-0">
-        <ShieldCheck class="size-4 shrink-0 text-[#FF5A1F]" aria-hidden="true" />
+        <ShieldCheck class="size-4 shrink-0 text-[#059669] dark:text-[#10B981]" aria-hidden="true" />
         <span class="truncate font-semibold text-foreground">三方担保控制台</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
@@ -469,7 +481,7 @@ onUnmounted(() => {
           </div>
           <div class="text-right shrink-0">
             <div class="text-[11px] text-muted-foreground">担保金额</div>
-            <div class="font-mono text-sm font-black text-[#FF5A1F] tabular-nums">
+            <div class="font-mono text-sm font-black text-[#B45309] dark:text-[#F5B82E] tabular-nums">
               {{ formatPriceCents(room.price_cents) }}
             </div>
           </div>
@@ -499,8 +511,8 @@ onUnmounted(() => {
                 currentStage === ESCROW_STAGE_CANCELED
                   ? 'bg-destructive/15 text-destructive'
                   : currentStage === 5
-                    ? 'bg-[#10B981]/15 text-[#10B981]'
-                    : 'bg-[#FF5A1F]/15 text-[#FF5A1F]'
+                    ? 'bg-[#10B981]/12 text-[#047857] dark:text-[#34D399]'
+                    : 'bg-[#F5B82E]/15 text-[#B45309] dark:text-[#F5B82E]'
               "
             >
               {{ currentStage === ESCROW_STAGE_CANCELED ? '9 取消' : `${currentStage}/5 ${getEscrowStageLabel(currentStage)}` }}
@@ -516,9 +528,9 @@ onUnmounted(() => {
                 currentStage === ESCROW_STAGE_CANCELED
                   ? 'border-border bg-muted/30 text-muted-foreground'
                   : step.stage < currentStage
-                    ? 'border-[#10B981]/40 bg-[#10B981]/10 text-[#10B981]'
+                    ? 'border-[#10B981]/35 bg-[#10B981]/12 text-[#047857] dark:text-[#34D399]'
                     : step.stage === currentStage
-                      ? 'border-[#FF5A1F] bg-[#FF5A1F]/15 text-[#FF5A1F] font-bold'
+                      ? 'border-[#10B981] bg-[#10B981]/15 text-[#047857] dark:text-[#34D399] font-bold'
                       : 'border-border bg-background text-muted-foreground'
               "
             >
@@ -543,7 +555,7 @@ onUnmounted(() => {
               <Button
                 type="button"
                 size="sm"
-                class="h-7 flex-1 rounded-[4px] bg-[#FF5A1F] text-white hover:bg-[#E64810] whitespace-nowrap text-xs font-semibold"
+                class="h-7 flex-1 rounded-[8px] bg-[#F5B82E] text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0 text-xs font-bold"
                 :disabled="Boolean(busyAction)"
                 @click="handleAdvanceStage(nextStage)"
               >
@@ -592,7 +604,7 @@ onUnmounted(() => {
           <Button
             type="button"
             size="sm"
-            class="h-7 w-full rounded-[4px] bg-[#FF5A1F] text-white hover:bg-[#E64810] whitespace-nowrap text-xs font-semibold"
+            class="h-7 w-full rounded-[8px] bg-[#F5B82E] text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0 text-xs font-bold"
             :disabled="Boolean(busyAction)"
             @click="handleHandoff"
           >
@@ -678,7 +690,7 @@ onUnmounted(() => {
           <Button
             type="submit"
             size="sm"
-            class="h-6 rounded-[4px] bg-[#FF5A1F] px-2.5 text-[11px] text-white hover:bg-[#E64810]"
+            class="h-6 rounded-[8px] bg-[#F5B82E] px-2.5 text-[11px] font-bold text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0"
             :disabled="busyAction === 'add-participant'"
           >
             确认拉入
@@ -709,7 +721,7 @@ onUnmounted(() => {
           <Button
             type="submit"
             size="sm"
-            class="h-6 rounded-[4px] bg-[#FF5A1F] px-2.5 text-[11px] text-white hover:bg-[#E64810]"
+            class="h-6 rounded-[8px] bg-[#F5B82E] px-2.5 text-[11px] font-bold text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0"
             :disabled="!transferAgentId || busyAction === 'transfer'"
           >
             确认转交
@@ -789,7 +801,7 @@ onUnmounted(() => {
           variant="outline"
           size="sm"
           class="h-7 justify-start rounded-[4px] px-2 text-[11px] whitespace-nowrap"
-          :class="{ 'border-[#FF5A1F] text-[#FF5A1F]': activeCardDraftType === ESCROW_CARD_TYPES.ORDER }"
+          :class="{ 'border-[#10B981] text-[#047857] dark:text-[#34D399]': activeCardDraftType === ESCROW_CARD_TYPES.ORDER }"
           @click="openCardComposer(ESCROW_CARD_TYPES.ORDER)"
         >
           <ShieldCheck class="mr-1.5 size-3.5 shrink-0" />
@@ -800,7 +812,7 @@ onUnmounted(() => {
           variant="outline"
           size="sm"
           class="h-7 justify-start rounded-[4px] px-2 text-[11px] whitespace-nowrap"
-          :class="{ 'border-[#FF5A1F] text-[#FF5A1F]': activeCardDraftType === ESCROW_CARD_TYPES.PRODUCT }"
+          :class="{ 'border-[#10B981] text-[#047857] dark:text-[#34D399]': activeCardDraftType === ESCROW_CARD_TYPES.PRODUCT }"
           @click="openCardComposer(ESCROW_CARD_TYPES.PRODUCT)"
         >
           <Package class="mr-1.5 size-3.5 shrink-0" />
@@ -811,7 +823,7 @@ onUnmounted(() => {
           variant="outline"
           size="sm"
           class="h-7 justify-start rounded-[4px] px-2 text-[11px] whitespace-nowrap"
-          :class="{ 'border-[#FF5A1F] text-[#FF5A1F]': activeCardDraftType === ESCROW_CARD_TYPES.CONTRACT }"
+          :class="{ 'border-[#10B981] text-[#047857] dark:text-[#34D399]': activeCardDraftType === ESCROW_CARD_TYPES.CONTRACT }"
           @click="openCardComposer(ESCROW_CARD_TYPES.CONTRACT)"
         >
           <FileSignature class="mr-1.5 size-3.5 shrink-0" />
@@ -822,7 +834,7 @@ onUnmounted(() => {
           variant="outline"
           size="sm"
           class="h-7 justify-start rounded-[4px] px-2 text-[11px] whitespace-nowrap"
-          :class="{ 'border-[#FF5A1F] text-[#FF5A1F]': activeCardDraftType === ESCROW_CARD_TYPES.EVAL }"
+          :class="{ 'border-[#10B981] text-[#047857] dark:text-[#34D399]': activeCardDraftType === ESCROW_CARD_TYPES.EVAL }"
           @click="openCardComposer(ESCROW_CARD_TYPES.EVAL)"
         >
           <Star class="mr-1.5 size-3.5 shrink-0" />
@@ -897,7 +909,7 @@ onUnmounted(() => {
           <Button
             type="submit"
             size="sm"
-            class="h-6 rounded-[4px] bg-[#FF5A1F] px-2.5 text-[11px] text-white hover:bg-[#E64810] whitespace-nowrap"
+            class="h-6 rounded-[8px] bg-[#F5B82E] px-2.5 text-[11px] font-bold text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0"
             :disabled="busyAction === 'send-card'"
           >
             <Loader2 v-if="busyAction === 'send-card'" class="mr-1 size-3 animate-spin" />
@@ -911,7 +923,7 @@ onUnmounted(() => {
     <section class="p-3 space-y-3">
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-1.5 font-semibold text-foreground">
-          <ClipboardCheck class="size-3.5 text-[#FF5A1F]" aria-hidden="true" />
+          <ClipboardCheck class="size-3.5 text-[#059669] dark:text-[#10B981]" aria-hidden="true" />
           <span>AI 副驾驶 · 验号清单</span>
         </div>
         <span
@@ -931,9 +943,9 @@ onUnmounted(() => {
         <!-- Risk Tips -->
         <div
           v-if="copilot.risk_tips?.length"
-          class="rounded-[4px] border border-[#D97706]/30 bg-[#D97706]/10 p-2 space-y-1"
+          class="rounded-[8px] border border-[#F59E0B]/30 bg-[#F59E0B]/10 p-2 space-y-1"
         >
-          <div class="flex items-center gap-1 font-semibold text-[#D97706] text-[11px]">
+          <div class="flex items-center gap-1 font-semibold text-[#B45309] dark:text-[#F59E0B] text-[11px]">
             <AlertTriangle class="size-3" aria-hidden="true" />
             <span>阶段风控提醒</span>
           </div>
@@ -947,7 +959,7 @@ onUnmounted(() => {
           <li
             v-for="item in checklistItems"
             :key="item.id"
-            class="rounded-[4px] border border-border bg-background p-2 transition-colors hover:border-[#FF5A1F]/40"
+            class="rounded-[8px] border border-border bg-background p-2 transition-colors hover:border-[#10B981]/40"
           >
             <button
               type="button"
@@ -970,7 +982,7 @@ onUnmounted(() => {
                   </span>
                   <span
                     v-if="item.required"
-                    class="rounded-[2px] bg-[#FF5A1F]/15 px-1 text-[10px] font-semibold text-[#FF5A1F] whitespace-nowrap"
+                    class="rounded-[6px] bg-[#F5B82E]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#B45309] dark:text-[#F5B82E] whitespace-nowrap shrink-0"
                   >
                     必检
                   </span>
@@ -997,7 +1009,7 @@ onUnmounted(() => {
                 type="button"
                 variant="outline"
                 size="sm"
-                class="h-6 rounded-[4px] px-2 text-[11px] whitespace-nowrap hover:border-[#FF5A1F] hover:text-[#FF5A1F]"
+                class="h-6 rounded-[8px] px-2 text-[11px] whitespace-nowrap shrink-0 hover:border-[#10B981] hover:text-[#047857] dark:hover:text-[#34D399]"
                 @click="insertDraftReply(draft)"
               >
                 <Check class="mr-1 size-3" />

@@ -8,7 +8,9 @@ import (
 	authzModels "github.com/abhinavxd/libredesk/internal/authz/models"
 	cmodels "github.com/abhinavxd/libredesk/internal/conversation/models"
 	"github.com/abhinavxd/libredesk/internal/envelope"
+	"github.com/abhinavxd/libredesk/internal/escrow"
 	umodels "github.com/abhinavxd/libredesk/internal/user/models"
+	wsmodels "github.com/abhinavxd/libredesk/internal/ws/models"
 	"github.com/valyala/fasthttp"
 	"github.com/zerodha/fastglue"
 )
@@ -296,6 +298,36 @@ func handleSendMessage(r *fastglue.Request) error {
 	markAssignmentNotificationRead(app, conv, user)
 	resolveQuotedCIDs(app, &message)
 	resolveAttachmentCIDs(&message, rootURL)
+	if app.wsHub != nil {
+		senderName := strings.TrimSpace(user.FirstName + " " + user.LastName)
+		if senderName == "" {
+			senderName = user.Email.String
+		}
+		app.wsHub.BroadcastToPublicRoom(cuuid, wsmodels.Event{
+			Type:             wsmodels.MessageTypeEscrowMessage,
+			ConversationUUID: cuuid,
+			Data: map[string]any{
+				"message": escrow.RoomMessage{
+					ID:               int64(message.ID),
+					UUID:             message.UUID,
+					ConversationID:   int64(conv.ID),
+					ConversationUUID: cuuid,
+					Type:             string(message.Type),
+					Status:           string(message.Status),
+					Private:          false,
+					Content:          message.Content,
+					TextContent:      message.Content,
+					ContentType:      string(message.ContentType),
+					SenderID:         user.ID,
+					SenderType:       "agent",
+					SenderName:       senderName,
+					SenderRole:       escrow.RoleAgent,
+					Meta:             message.Meta,
+					CreatedAt:        message.CreatedAt,
+				},
+			},
+		})
+	}
 	return r.SendEnvelope(message)
 }
 

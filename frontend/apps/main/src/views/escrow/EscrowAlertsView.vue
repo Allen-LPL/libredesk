@@ -44,7 +44,7 @@ function formatDuration(minutes) {
 function durationToneClass(minutes) {
   const mins = Number(minutes) || 0
   if (mins >= 60) return 'bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30'
-  return 'bg-[#D97706]/15 text-[#D97706] border-[#D97706]/30'
+  return 'bg-[#F59E0B]/15 text-[#B45309] dark:text-[#F59E0B] border-[#F59E0B]/30'
 }
 
 async function fetchAlerts() {
@@ -83,7 +83,7 @@ onMounted(fetchAlerts)
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
         <div class="flex items-center gap-2">
-          <ShieldAlert class="size-5 text-[#FF5A1F]" aria-hidden="true" />
+          <ShieldAlert class="size-5 text-[#F59E0B]" aria-hidden="true" />
           <h2 class="text-lg font-extrabold tracking-tight text-foreground">
             担保交易超时预警看板
           </h2>
@@ -99,10 +99,10 @@ onMounted(fetchAlerts)
             v-for="mins in THRESHOLD_OPTIONS"
             :key="mins"
             type="button"
-            class="rounded-[3px] px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors font-mono tabular-nums"
+            class="rounded-[6px] px-2.5 py-1 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors font-mono tabular-nums"
             :class="
               thresholdMinutes === mins
-                ? 'bg-[#FF5A1F] text-white'
+                ? 'bg-[#059669] text-white dark:bg-[#10B981] dark:text-[#0B0E14]'
                 : 'text-muted-foreground hover:text-foreground'
             "
             @click="selectThreshold(mins)"
@@ -144,7 +144,7 @@ onMounted(fetchAlerts)
           <span>涉及担保总额</span>
           <span v-if="lastUpdatedAt" class="font-mono tabular-nums">{{ lastUpdatedAt }}</span>
         </div>
-        <div class="mt-1 font-mono text-2xl font-black text-[#FF5A1F] tabular-nums">
+        <div class="mt-1 font-mono text-2xl font-black text-[#B45309] dark:text-[#F5B82E] tabular-nums">
           {{ formatPriceCents(totalAmountCents) }}
         </div>
       </div>
@@ -194,11 +194,11 @@ onMounted(fetchAlerts)
                   {{ item.product_code || '-' }}
                 </div>
               </td>
-              <td class="px-4 py-3 font-mono font-bold text-[#FF5A1F] tabular-nums whitespace-nowrap">
+              <td class="px-4 py-3 font-mono font-bold text-[#B45309] dark:text-[#F5B82E] tabular-nums whitespace-nowrap">
                 {{ formatPriceCents(item.price_cents) }}
               </td>
               <td class="px-4 py-3 whitespace-nowrap">
-                <span class="inline-flex items-center rounded-[2px] bg-[#FF5A1F]/15 px-2 py-0.5 font-semibold text-[#FF5A1F]">
+                <span class="inline-flex items-center rounded-[6px] border border-[#10B981]/30 bg-[#10B981]/12 px-2 py-0.5 font-semibold text-[#047857] dark:text-[#34D399] whitespace-nowrap">
                   {{ item.escrow_stage }} · {{ item.stage_label || getEscrowStageLabel(item.escrow_stage) }}
                 </span>
               </td>
@@ -218,7 +218,7 @@ onMounted(fetchAlerts)
                 <Button
                   type="button"
                   size="sm"
-                  class="h-7 rounded-[4px] bg-[#FF5A1F] px-2.5 text-xs text-white hover:bg-[#E64810] whitespace-nowrap"
+                  class="h-7 rounded-[8px] bg-[#F5B82E] px-2.5 text-xs font-bold text-[#0B0E14] hover:bg-[#E5A61C] dark:hover:bg-[#FFCA4B] whitespace-nowrap shrink-0"
                   @click.stop="openConversation(item.conversation_uuid)"
                 >
                   进入处理

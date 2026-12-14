@@ -44,14 +44,11 @@ func NewService(store Store, hub *ws.Hub, ai AICompleter, lo *logf.Logger) *Serv
 // the initial yx_order_card, and fans out via WebSocket.
 func (s *Service) CreateEscrowRoom(ctx context.Context, in CreateEscrowRoomInput) (*EscrowRoomDetail, error) {
 	in.OrderNo = strings.TrimSpace(in.OrderNo)
-	in.GameAlias = strings.TrimSpace(in.GameAlias)
+	in.GameAlias = normalizeGameAlias(in.GameAlias)
 	in.ProductCode = strings.TrimSpace(in.ProductCode)
 	in.Title = strings.TrimSpace(in.Title)
 	if in.OrderNo == "" {
 		return nil, envelope.NewError(envelope.InputError, "order_no is required", nil)
-	}
-	if in.GameAlias == "" {
-		in.GameAlias = "generic"
 	}
 	if in.ProductCode == "" {
 		in.ProductCode = fmt.Sprintf("P-%d", in.ProductID)
@@ -84,7 +81,7 @@ func (s *Service) CreateEscrowRoom(ctx context.Context, in CreateEscrowRoomInput
 		}
 		product := extractProductContext(conv.Meta)
 		if conv.ContactID != buyer.ID || product == nil || product.ProductID != in.ProductID ||
-			product.ProductCode != in.ProductCode || product.PriceCents != in.PriceCents || product.GameAlias != in.GameAlias {
+			product.ProductCode != in.ProductCode || product.PriceCents != in.PriceCents || normalizeGameAlias(product.GameAlias) != in.GameAlias {
 			return nil, envelope.NewError(envelope.InputError, "order does not match the inquiry", nil)
 		}
 		existing, err := s.store.GetEscrowRoomByConvID(ctx, conv.ID)
@@ -393,7 +390,7 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 		priceCents := in.PriceCents
 		if prodCtx != nil {
 			if prodCtx.GameAlias != "" {
-				gameAlias = prodCtx.GameAlias
+				gameAlias = normalizeGameAlias(prodCtx.GameAlias)
 			}
 			if productID == 0 {
 				productID = prodCtx.ProductID
@@ -405,6 +402,7 @@ func (s *Service) HandoffToEscrow(ctx context.Context, in HandoffToEscrowInput) 
 				priceCents = prodCtx.PriceCents
 			}
 		}
+		gameAlias = normalizeGameAlias(gameAlias)
 		if productCode == "" {
 			productCode = fmt.Sprintf("P-%d", productID)
 		}
@@ -658,7 +656,7 @@ func (s *Service) AdvanceEscrowStage(ctx context.Context, convUUID string, in Ad
 
 	var evalCardMsg *RoomMessage
 	if in.Stage == StagePayout {
-		agentName := "游严选交易专员"
+		agentName := "游选交易专员"
 		staffCode := "YX-OFFICIAL"
 		agentID := actorID
 		if conv.AssignedUserID != nil && *conv.AssignedUserID > 0 {
@@ -1000,7 +998,7 @@ func (s *Service) VerifyStaffIdentity(ctx context.Context, code, qq, wx string) 
 		res.WXID = *st.WXID
 	}
 	if st.IsActive {
-		res.WarningTip = "已核验为游严选官方认证客服，请全程在平台担保群内交易，切勿私下扫码或转账。"
+		res.WarningTip = "已核验为游选官方认证客服，请全程在平台担保群内交易，切勿私下扫码或转账。"
 	} else {
 		res.WarningTip = "该工号已停用或离职，请勿继续交易或转账，谨防冒充诈骗！"
 	}
@@ -1054,7 +1052,7 @@ func (s *Service) EnsurePublicSupportSession(ctx context.Context, in PublicSessi
 
 	if conv.ID == 0 {
 		createdNew = true
-		buyer, err := s.store.FindOrCreateContactUser(ctx, in.BuyerExternalID, firstNonEmpty(in.BuyerName, "游严选访客"), in.BuyerEmail)
+		buyer, err := s.store.FindOrCreateContactUser(ctx, in.BuyerExternalID, firstNonEmpty(in.BuyerName, "游选访客"), in.BuyerEmail)
 		if err != nil {
 			return nil, wrapStoreErr(err)
 		}
@@ -1067,7 +1065,7 @@ func (s *Service) EnsurePublicSupportSession(ctx context.Context, in PublicSessi
 			return nil, wrapStoreErr(err)
 		}
 
-		subject := "游严选智能客服咨询"
+		subject := "游选智能客服咨询"
 		if in.ContextLink != nil && in.ContextLink.Title != "" {
 			subject = fmt.Sprintf("咨询：%s", truncateText(in.ContextLink.Title, 60))
 		}
@@ -1095,6 +1093,7 @@ func (s *Service) EnsurePublicSupportSession(ctx context.Context, in PublicSessi
 				ServerLabel: in.ContextLink.ServerLabel,
 				Highlights:  in.ContextLink.Highlights,
 				URL:         in.ContextLink.URL,
+				ValuePct:    in.ContextLink.ValuePct,
 			})
 			if validated, fallbackText, err := ValidateCard(CardTypeProduct, rawProdCard); err == nil {
 				cardMeta, _ := BuildCardMeta(CardTypeProduct, validated, map[string]any{
@@ -1176,6 +1175,7 @@ func (s *Service) GetPublicSupportSession(ctx context.Context, convUUID string) 
 		Room:             room,
 		Participants:     participants,
 		Messages:         messages,
+		Evaluation:       extractEvaluation(conv.Meta),
 	}, nil
 }
 
@@ -1233,6 +1233,160 @@ func (s *Service) SendPublicSessionMessage(ctx context.Context, convUUID string,
 	return res, nil
 }
 
+// SubmitPublicEvaluation persists a buyer satisfaction rating (1-5 stars + optional comment)
+// to PostgreSQL across conversations.meta, conversation_messages (updating any existing
+// yx_eval_card or inserting a submitted one), and escrow_rooms.snapshot, then fans out via WS.
+func (s *Service) SubmitPublicEvaluation(ctx context.Context, convUUID string, in PublicEvaluateInput) (*PublicEvaluateResult, error) {
+	score := in.Score
+	if score == 0 && in.Rating != 0 {
+		score = in.Rating
+	}
+	if score < 1 || score > 5 {
+		return nil, envelope.NewError(envelope.InputError, "score must be between 1 and 5", nil)
+	}
+	comment := strings.TrimSpace(firstNonEmpty(in.Comment, in.Feedback))
+	if len([]rune(comment)) > 500 {
+		comment = string([]rune(comment)[:500])
+	}
+
+	conv, err := s.store.GetConversationByUUID(ctx, convUUID)
+	if err != nil {
+		return nil, wrapStoreErr(err)
+	}
+	room, err := s.store.GetEscrowRoomByConvID(ctx, conv.ID)
+	if err != nil {
+		return nil, wrapStoreErr(err)
+	}
+
+	orderNo := strings.TrimSpace(in.OrderNo)
+	if orderNo == "" && room != nil {
+		orderNo = room.OrderNo
+	}
+	if orderNo == "" {
+		short := conv.UUID
+		if len(short) > 8 {
+			short = short[:8]
+		}
+		orderNo = fmt.Sprintf("YX-CS-%s", strings.ToUpper(short))
+	}
+
+	agentName := strings.TrimSpace(in.AgentName)
+	staffCode := strings.TrimSpace(in.StaffCode)
+	if conv.AssignedUserID != nil && *conv.AssignedUserID > 0 {
+		if agentName == "" {
+			if u, err := s.store.GetUserByID(ctx, *conv.AssignedUserID); err == nil {
+				agentName = u.DisplayName()
+			}
+		}
+		if staffCode == "" || agentName == "" {
+			if st, err := s.store.FindStaffByUserID(ctx, *conv.AssignedUserID); err == nil && st != nil {
+				if staffCode == "" {
+					staffCode = st.StaffCode
+				}
+				if agentName == "" {
+					agentName = st.DisplayName
+				}
+			}
+		}
+	}
+	if agentName == "" {
+		agentName = "游选官方专员"
+	}
+	if staffCode == "" {
+		staffCode = "YX-OFFICIAL"
+	}
+
+	nowStr := time.Now().UTC().Format(time.RFC3339)
+	evalRec := EvalRecord{
+		OrderNo:     orderNo,
+		AgentName:   agentName,
+		StaffCode:   staffCode,
+		Score:       score,
+		Comment:     comment,
+		Submitted:   true,
+		SubmittedAt: nowStr,
+	}
+
+	// 1. Persist structured evaluation in conversations.meta.
+	updatedConvMeta := mergeConvMeta(conv.Meta, map[string]any{
+		"yx_evaluation": evalRec,
+	})
+	if err := s.store.UpdateConversationMeta(ctx, conv.ID, updatedConvMeta); err != nil {
+		return nil, wrapStoreErr(err)
+	}
+
+	// 2. Sync onto escrow_rooms.snapshot when an escrow room exists.
+	if room != nil {
+		updatedSnap := mergeConvMeta(room.Snapshot, map[string]any{
+			"evaluation": evalRec,
+		})
+		if err := s.store.UpdateEscrowSnapshot(ctx, conv.ID, updatedSnap); err != nil {
+			return nil, wrapStoreErr(err)
+		}
+	}
+
+	// 3. Update latest yx_eval_card message in place, or insert a submitted yx_eval_card message.
+	evalCard := EvalCard{
+		OrderNo:   orderNo,
+		AgentName: agentName,
+		StaffCode: staffCode,
+		Submitted: true,
+		Score:     score,
+		Comment:   comment,
+	}
+	rawCard, _ := json.Marshal(evalCard)
+	validated, fallbackText, err := ValidateCard(CardTypeEval, rawCard)
+	if err != nil {
+		return nil, envelope.NewError(envelope.InputError, err.Error(), nil)
+	}
+	cardMeta, err := BuildCardMeta(CardTypeEval, validated, map[string]any{
+		"yx_sender_role":  RoleBuyer,
+		"yx_evaluated_at": nowStr,
+	})
+	if err != nil {
+		return nil, envelope.NewError(envelope.GeneralError, err.Error(), nil)
+	}
+
+	var cardMsg *RoomMessage
+	recentMsgs, _ := s.store.ListRecentMessages(ctx, conv.ID, 100)
+	for i := len(recentMsgs) - 1; i >= 0; i-- {
+		var m map[string]any
+		if len(recentMsgs[i].Meta) > 0 && json.Unmarshal(recentMsgs[i].Meta, &m) == nil {
+			if m["yx_card_type"] == CardTypeEval {
+				if err := s.store.UpdateMessageMeta(ctx, recentMsgs[i].ID, cardMeta); err == nil {
+					updated := recentMsgs[i]
+					updated.Meta = cardMeta
+					updated.ConversationUUID = conv.UUID
+					cardMsg = &updated
+				}
+				break
+			}
+		}
+	}
+
+	if cardMsg == nil {
+		inserted, err := s.store.InsertMessage(ctx, conv.ID, "incoming", "received", "text", fallbackText, fallbackText, conv.ContactID, "contact", false, cardMeta)
+		if err != nil {
+			return nil, wrapStoreErr(err)
+		}
+		inserted.ConversationUUID = conv.UUID
+		cardMsg = &inserted
+	}
+
+	participants, _ := s.store.ListActiveParticipants(ctx, conv.ID)
+	s.broadcastRoomEvent(conv.UUID, participants, wsmodels.MessageTypeEscrowCard, map[string]any{
+		"card_type":  CardTypeEval,
+		"message":    cardMsg,
+		"evaluation": evalRec,
+	})
+
+	return &PublicEvaluateResult{
+		ConversationUUID: conv.UUID,
+		Evaluation:       evalRec,
+		CardMessage:      cardMsg,
+	}, nil
+}
+
 // --- AI Synthesis, Copilot & Helpers ---
 
 // SynthesizeHandoffSummary builds a structured HandoffSummaryCard from recent
@@ -1256,7 +1410,7 @@ func (s *Service) SynthesizeHandoffSummary(ctx context.Context, msgs []RoomMessa
 		transcript.WriteString(fmt.Sprintf("[%s] %s\n", firstNonEmpty(m.SenderRole, m.SenderType), text))
 	}
 
-	sysPrompt := `你是游严选游戏账号担保交易平台的 AI 交接助手。请将前置对话压缩为严格 JSON 对象，字段如下：
+	sysPrompt := `你是游选游戏账号担保交易平台的 AI 交接助手。请将前置对话压缩为严格 JSON 对象，字段如下：
 {"summary":"一句话核心总结","buyer_intent":"买家核心诉求","product_code":"商品编号","key_questions":["关键问题"],"risk_flags":["风控提示"],"recommended_actions":["建议动作"]}
 仅输出 JSON，不要包含 Markdown 代码块。`
 	userPrompt := fmt.Sprintf("转接原因：%s\n商品上下文：%s\n历史对话：\n%s",
@@ -1439,15 +1593,21 @@ func BuildCopilotPack(stage int, gameAlias, productCode, orderNo string, priceCe
 			ChecklistItem{ID: "verify_assets", Title: "核验核心高价值皮肤/道具/战力/段位", Category: "验号", Required: true, Hint: "如存在描述偏差，须在群内同步买家确认是否继续"},
 			ChecklistItem{ID: "verify_ban", Title: "检查违规处罚记录、信誉分与防沉迷/二次实名状态", Category: "风控", Required: true, Hint: "重点确认无近期封号史、无异常借贷/人脸限制"},
 		)
-		switch strings.ToLower(gameAlias) {
-		case "wzry":
+		switch strings.ToLower(strings.TrimSpace(gameAlias)) {
+		case "wzry", "kog":
 			checklist = append(checklist, ChecklistItem{ID: "wzry_skins", Title: "核对荣耀典藏/无双限定皮肤、铭文页与贵族等级", Category: "王者专项", Required: true, Hint: "核查营地绑定及微信/QQ区转移资格"})
-		case "ys":
+		case "ys", "yuanshen", "genshin":
 			checklist = append(checklist, ChecklistItem{ID: "ys_bind", Title: "核对米哈游通行证安全手机/邮箱与五星角色命座武器", Category: "原神专项", Required: true, Hint: "确认无死绑第三方（PSN/TapTap）或已明确披露"})
-		case "hpjy":
+		case "sr", "bt", "hsr", "xqtd", "zzz", "jql":
+			checklist = append(checklist, ChecklistItem{ID: "mihoyo_bind", Title: fmt.Sprintf("核对 %s 米哈游通行证换绑码、安全手机与核心星魂/音擎", gameName), Category: "米哈游专项", Required: true, Hint: "确认邮箱/第三方渠道死绑情况并告知买家"})
+		case "mc", "mingchao", "ww":
+			checklist = append(checklist, ChecklistItem{ID: "mc_bind", Title: "核对库洛通行证绑定手机/实名状态与五星共鸣者命座", Category: "鸣潮专项", Required: true, Hint: "核查官服/B服渠道及无异常封禁记录"})
+		case "hpjy", "pubgm":
 			checklist = append(checklist, ChecklistItem{ID: "hpjy_cars", Title: "核对载具皮肤、粉装/升级枪数量与安全锁状态", Category: "和平专项", Required: true, Hint: "确认无二级密码残留"})
-		case "lol", "cf":
-			checklist = append(checklist, ChecklistItem{ID: "tencent_aq", Title: "核查腾讯安全中心设备锁、密保手机与历史封禁", Category: "腾讯专项", Required: true, Hint: "确认可正常解绑至尊宝/安全手机"})
+		case "lol", "lolm", "cf", "cfm", "val", "valorant", "wmqy", "wwqy", "hyrz", "naruto", "sjz", "delta", "sjzxd":
+			checklist = append(checklist, ChecklistItem{ID: "tencent_aq", Title: fmt.Sprintf("核查 %s 腾讯安全中心设备锁、密保手机与历史封禁", gameName), Category: "腾讯专项", Required: true, Hint: "确认可正常解绑安全手机并核验是否存在连体号风险"})
+		case "yj", "yjwj", "naraka", "yjm":
+			checklist = append(checklist, ChecklistItem{ID: "yj_bind", Title: "核对网易/Steam 平台绑定、红皮数量与历史违规记录", Category: "永劫专项", Required: true, Hint: "确认邮箱/手机换绑冷却期与账号归属地安全"})
 		}
 	case StageRebind:
 		checklist = append(checklist,
@@ -1473,7 +1633,7 @@ func BuildCopilotPack(stage int, gameAlias, productCode, orderNo string, priceCe
 	drafts := buildStageReplyDrafts(stage, gameName, prodTag, orderTag, priceYuan)
 
 	riskTips := []string{
-		"请全程在游严选担保群内完成沟通与凭证留存，严禁引导站外转账。",
+		"请全程在游选担保群内完成沟通与凭证留存，严禁引导站外转账。",
 	}
 	if priceCents >= 100000 {
 		riskTips = append(riskTips, fmt.Sprintf("高额订单（¥%s）：建议完成双录截屏并强制校验法大大合同双签。", priceYuan))
@@ -1497,7 +1657,7 @@ func buildStageReplyDrafts(stage int, gameName, prodTag, orderTag, priceYuan str
 	switch stage {
 	case StageLocked:
 		return []ReplyDraft{
-			{ID: "d_lock_welcome", Title: "三方担保开场白", Tone: "professional", Content: fmt.Sprintf("您好，欢迎进入游严选官方三方担保群！订单号：%s，商品：%s（%s，¥%s）。我是您的专属交易专员，请认准站内担保群交易，切勿私下转账。", orderTag, prodTag, gameName, priceYuan)},
+			{ID: "d_lock_welcome", Title: "三方担保开场白", Tone: "professional", Content: fmt.Sprintf("您好，欢迎进入游选官方三方担保群！订单号：%s，商品：%s（%s，¥%s）。我是您的专属交易专员，请认准站内担保群交易，切勿私下转账。", orderTag, prodTag, gameName, priceYuan)},
 			{ID: "d_lock_seller", Title: "提醒卖家配合上号", Tone: "friendly", Content: "请卖家确认当前账号已下线，并将临时验号方式发送给我，我将立即为您安排官方验号并同步截图给买家。"},
 			{ID: "d_lock_buyer", Title: "安抚买家等待验号", Tone: "friendly", Content: "买家您好，资金已由平台安全托管。我们正在对接卖家提取账号进行逐项核验，预计 5-10 分钟内给您同步验号报告。"},
 		}
@@ -1522,8 +1682,8 @@ func buildStageReplyDrafts(stage int, gameName, prodTag, orderTag, priceYuan str
 	case StagePayout:
 		return []ReplyDraft{
 			{ID: "d_payout_done", Title: "放款完成结单", Tone: "friendly", Content: fmt.Sprintf("恭喜！订单 %s（¥%s）已完成放款结单。电子合同与包赔保障已自动归档至个人中心，欢迎点击下方评价卡对本次服务打分！", orderTag, priceYuan)},
-			{ID: "d_payout_after", Title: "售后保障提醒", Tone: "professional", Content: "后续使用中如有任何账号异常或售后问题，凭订单号与电子合同随时联系游严选官方客服，我们将按包赔协议第一时间为您处理。"},
-			{ID: "d_payout_thanks", Title: "礼貌道别", Tone: "friendly", Content: "感谢选择游严选平台，祝您游戏愉快，如有需要随时联系我们！"},
+			{ID: "d_payout_after", Title: "售后保障提醒", Tone: "professional", Content: "后续使用中如有任何账号异常或售后问题，凭订单号与电子合同随时联系游选官方客服，我们将按包赔协议第一时间为您处理。"},
+			{ID: "d_payout_thanks", Title: "礼貌道别", Tone: "friendly", Content: "感谢选择游选平台，祝您游戏愉快，如有需要随时联系我们！"},
 		}
 	default:
 		return []ReplyDraft{
@@ -1543,7 +1703,7 @@ func (s *Service) generateAndStoreAIReply(ctx context.Context, conv Conversation
 		for _, sn := range snippets {
 			kbBuf.WriteString(fmt.Sprintf("- %s: %s\n", sn.Title, truncateText(sn.Content, 300)))
 		}
-		sysPrompt := `你是游严选游戏账号交易平台的 L1 AI 售前与担保助理。回答要简洁、准确、专业、用中文：
+		sysPrompt := `你是游选游戏账号交易平台的 L1 AI 售前与担保助理。回答要简洁、准确、专业、用中文：
 1. 结合当前商品信息和知识库内容直接解答买家问题；
 2. 严禁承诺未经核实的私下优惠，遇复杂议价/验号/纠纷引导买家点击「转真人 / 拉起3人担保群」；
 3. 提醒认准平台官方工号核验与站内担保交易。`
@@ -1584,7 +1744,7 @@ func buildDeterministicAIReply(prodCtx *ProductContext, question string, snippet
 	var b strings.Builder
 
 	if q == "" {
-		b.WriteString("您好，我是游严选 AI 客服助理，7×24 小时秒答！")
+		b.WriteString("您好，我是游选 AI 客服助理，7×24 小时秒答！")
 		if prodCtx != nil && prodCtx.Title != "" {
 			b.WriteString(fmt.Sprintf("\n当前为您挂载商品：【%s】", prodCtx.Title))
 			if prodCtx.ProductCode != "" {
@@ -1605,13 +1765,13 @@ func buildDeterministicAIReply(prodCtx *ProductContext, question string, snippet
 	lower := strings.ToLower(q)
 	switch {
 	case strings.Contains(q, "包赔") || strings.Contains(q, "找回") || strings.Contains(q, "安全"):
-		b.WriteString("关于找回包赔与账号安全：游严选提供平台找回包赔服务，交易全程在平台三方担保群内完成验号、换绑并签署法大大实名电子合同；若保障期内发生恶意找回，平台按合同约定赔付。")
+		b.WriteString("关于找回包赔与账号安全：游选提供平台找回包赔服务，交易全程在平台三方担保群内完成验号、换绑并签署法大大实名电子合同；若保障期内发生恶意找回，平台按合同约定赔付。")
 	case strings.Contains(q, "流程") || strings.Contains(q, "验号") || strings.Contains(q, "换绑") || strings.Contains(q, "怎么买"):
-		b.WriteString("游严选标准担保交易共 5 步：① 拍下锁号资金托管 → ② 专员上号验号并出截图 → ③ 协助买卖双方完成换绑改密 → ④ 双方签署法大大电子合同 → ⑤ 确认无误放款结单。")
+		b.WriteString("游选标准担保交易共 5 步：① 拍下锁号资金托管 → ② 专员上号验号并出截图 → ③ 协助买卖双方完成换绑改密 → ④ 双方签署法大大电子合同 → ⑤ 确认无误放款结单。")
 	case strings.Contains(q, "砍价") || strings.Contains(q, "便宜") || strings.Contains(q, "最低") || strings.Contains(q, "优惠"):
 		b.WriteString("如需议价或确认卖家底价，我可以帮您一键转接真人售前专员并拉入卖家沟通道，点击下方「转人工 / 担保群」即可无缝衔接，无需重复说明问题。")
 	case strings.Contains(q, "真假") || strings.Contains(q, "骗") || strings.Contains(q, "工号") || strings.Contains(lower, "qq") || strings.Contains(q, "微信"):
-		b.WriteString("防诈骗提醒：游严选所有官方交易均在站内担保群完成，绝不要求私下转账或扫码！您可在页面「官方客服核验」输入客服工号（如 YX-8801）、QQ 或微信号即时核验真伪。")
+		b.WriteString("防诈骗提醒：游选所有官方交易均在站内担保群完成，绝不要求私下转账或扫码！您可在页面「官方客服核验」输入客服工号（如 YX-8801）、QQ 或微信号即时核验真伪。")
 	default:
 		if prodCtx != nil && prodCtx.Title != "" {
 			b.WriteString(fmt.Sprintf("已收到您对【%s】的咨询", prodCtx.Title))
@@ -1718,6 +1878,31 @@ func extractProductContext(meta json.RawMessage) *ProductContext {
 	return wrapper.ContextLink
 }
 
+func extractEvaluation(meta json.RawMessage) *EvalRecord {
+	if len(meta) == 0 {
+		return nil
+	}
+	var wrapper struct {
+		Evaluation *EvalRecord `json:"yx_evaluation"`
+	}
+	if err := json.Unmarshal(meta, &wrapper); err != nil {
+		return nil
+	}
+	return wrapper.Evaluation
+}
+
+func normalizeGameAlias(alias string) string {
+	trimmed := strings.TrimSpace(alias)
+	if trimmed == "" {
+		return "generic"
+	}
+	r := []rune(trimmed)
+	if len(r) > 32 {
+		return string(r[:32])
+	}
+	return trimmed
+}
+
 func mergeConvMeta(existing json.RawMessage, updates map[string]any) json.RawMessage {
 	m := make(map[string]any)
 	if len(existing) > 0 {
@@ -1741,26 +1926,56 @@ func prodCtxHighlights(p *ProductContext) []string {
 }
 
 func gameDisplayName(alias string) string {
-	switch strings.ToLower(strings.TrimSpace(alias)) {
-	case "wzry":
+	trimmed := strings.TrimSpace(alias)
+	switch strings.ToLower(trimmed) {
+	case "wzry", "kog":
 		return "王者荣耀"
-	case "ys":
-		return "原神"
-	case "hpjy":
+	case "hpjy", "pubgm":
 		return "和平精英"
+	case "ys", "yuanshen", "genshin":
+		return "原神"
+	case "hyrz", "naruto":
+		return "火影忍者"
+	case "sjz", "delta", "sjzxd":
+		return "三角洲行动"
 	case "lol":
 		return "英雄联盟"
+	case "lolm":
+		return "英雄联盟手游"
+	case "val", "valorant", "wmqy", "wwqy":
+		return "无畏契约"
+	case "mc", "mingchao", "ww":
+		return "鸣潮"
+	case "sr", "bt", "hsr", "xqtd":
+		return "崩坏：星穹铁道"
+	case "zzz", "jql":
+		return "绝区零"
 	case "cf":
 		return "穿越火线"
-	case "valorant", "wmqy":
-		return "无畏契约"
-	case "sr", "bt":
-		return "崩坏：星穹铁道"
+	case "cfm":
+		return "穿越火线：枪战王者"
+	case "yj", "yjwj", "naraka":
+		return "永劫无间"
+	case "yjm":
+		return "永劫无间手游"
+	case "csgo", "cs2":
+		return "CS2"
+	case "dnf":
+		return "地下城与勇士"
+	case "dnfm":
+		return "地下城与勇士：起源"
+	case "jcc", "jcczz":
+		return "金铲铲之战"
+	case "dwrg":
+		return "第五人格"
+	case "nsh", "nysh":
+		return "逆水寒"
+	case "mhxy":
+		return "梦幻西游"
+	case "", "generic":
+		return "游戏账号"
 	default:
-		if strings.TrimSpace(alias) == "" {
-			return "游戏账号"
-		}
-		return alias
+		return trimmed
 	}
 }
 

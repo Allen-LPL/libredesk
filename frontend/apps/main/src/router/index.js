@@ -57,6 +57,14 @@ const routes = [
         meta: { title: '官方客服工号管理' }
       },
       {
+        path: 'conversations',
+        redirect: '/inboxes/all'
+      },
+      {
+        path: 'conversations/:uuid',
+        redirect: (to) => `/inboxes/all/conversation/${to.params.uuid}`
+      },
+      {
         path: '/reports',
         name: 'reports',
         redirect: '/reports/overview',

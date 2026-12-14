@@ -29,8 +29,10 @@ type Hub struct {
 
 	convSubsList   map[string]map[*Client]struct{}
 	convSubsOpen   map[string]map[*Client]struct{}
+	publicSubs     map[string]map[*Client]struct{}
 	clientListSubs map[*Client]map[string]struct{}
 	clientOpenSub  map[*Client]string
+	clientPubSub   map[*Client]string
 	subsMu         sync.RWMutex
 
 	userStore         userStore
@@ -57,8 +59,10 @@ func NewHub(lo *logf.Logger, userStore userStore) *Hub {
 		offlineGrace:      agentOfflineGrace,
 		convSubsList:      make(map[string]map[*Client]struct{}, 1024),
 		convSubsOpen:      make(map[string]map[*Client]struct{}, 64),
+		publicSubs:        make(map[string]map[*Client]struct{}, 64),
 		clientListSubs:    make(map[*Client]map[string]struct{}, 64),
 		clientOpenSub:     make(map[*Client]string, 64),
+		clientPubSub:      make(map[*Client]string, 64),
 		userStore:         userStore,
 		conversationStore: nil,
 	}
@@ -84,7 +88,91 @@ func (h *Hub) CloseAll() int {
 		clients = append(clients, userClients...)
 	}
 	h.clientsMutex.RUnlock()
+
+	h.subsMu.RLock()
+	for c := range h.clientPubSub {
+		clients = append(clients, c)
+	}
+	h.subsMu.RUnlock()
+
 	closeClients(clients, websocket.CloseGoingAway, "server shutting down")
+	return len(clients)
+}
+
+// SubscribePublicRoom registers a public escrow session WebSocket client for a single conversation.
+// Public subscribers are isolated from agent client maps and only receive room-scoped broadcasts.
+func (h *Hub) SubscribePublicRoom(client *Client, uuid string) {
+	if client == nil || uuid == "" {
+		return
+	}
+	h.subsMu.Lock()
+	defer h.subsMu.Unlock()
+	if prev, ok := h.clientPubSub[client]; ok && prev != uuid {
+		delete(h.publicSubs[prev], client)
+		if len(h.publicSubs[prev]) == 0 {
+			delete(h.publicSubs, prev)
+		}
+	}
+	h.clientPubSub[client] = uuid
+	if h.publicSubs[uuid] == nil {
+		h.publicSubs[uuid] = make(map[*Client]struct{})
+	}
+	h.publicSubs[uuid][client] = struct{}{}
+}
+
+// UnsubscribePublicRoom removes a public escrow session WebSocket client from its conversation subscription.
+func (h *Hub) UnsubscribePublicRoom(client *Client) {
+	if client == nil {
+		return
+	}
+	h.subsMu.Lock()
+	defer h.subsMu.Unlock()
+	if prev, ok := h.clientPubSub[client]; ok {
+		delete(h.publicSubs[prev], client)
+		if len(h.publicSubs[prev]) == 0 {
+			delete(h.publicSubs, prev)
+		}
+		delete(h.clientPubSub, client)
+	}
+}
+
+// ListPublicRoomSubscribers returns all active public escrow session WS clients for a conversation.
+func (h *Hub) ListPublicRoomSubscribers(uuid string) []*Client {
+	h.subsMu.RLock()
+	defer h.subsMu.RUnlock()
+	pubSet := h.publicSubs[uuid]
+	if len(pubSet) == 0 {
+		return nil
+	}
+	out := make([]*Client, 0, len(pubSet))
+	for c := range pubSet {
+		out = append(out, c)
+	}
+	return out
+}
+
+// BroadcastToPublicRoom sends a structured room event only to public session WS subscribers for conversationUUID.
+func (h *Hub) BroadcastToPublicRoom(conversationUUID string, event models.Event) int {
+	if conversationUUID == "" {
+		return 0
+	}
+	if event.ConversationUUID == "" {
+		event.ConversationUUID = conversationUUID
+	}
+	clients := h.ListPublicRoomSubscribers(conversationUUID)
+	if len(clients) == 0 {
+		return 0
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		if h.lo != nil {
+			h.lo.Error("error marshalling public room WS event", "type", event.Type, "conversation_uuid", conversationUUID, "error", err)
+		}
+		return 0
+	}
+	for _, c := range clients {
+		c.SendMessage(payload, websocket.TextMessage)
+	}
 	return len(clients)
 }
 
@@ -174,6 +262,13 @@ func (h *Hub) ClearClientSubs(client *Client) {
 			delete(h.convSubsOpen, prev)
 		}
 		delete(h.clientOpenSub, client)
+	}
+	if prev, ok := h.clientPubSub[client]; ok {
+		delete(h.publicSubs[prev], client)
+		if len(h.publicSubs[prev]) == 0 {
+			delete(h.publicSubs, prev)
+		}
+		delete(h.clientPubSub, client)
 	}
 }
 
@@ -308,6 +403,9 @@ func (h *Hub) BroadcastToRoom(conversationUUID string, participantUserIDs []int,
 	seen := make(map[*Client]struct{}, len(participantUserIDs)+4)
 	if conversationUUID != "" {
 		for _, c := range h.ListSubscribers(conversationUUID) {
+			seen[c] = struct{}{}
+		}
+		for _, c := range h.ListPublicRoomSubscribers(conversationUUID) {
 			seen[c] = struct{}{}
 		}
 	}

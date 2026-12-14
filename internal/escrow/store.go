@@ -33,6 +33,7 @@ type Store interface {
 	AssignConversationAgent(ctx context.Context, convID int64, agentID int) error
 	UpdateConversationStatus(ctx context.Context, convID int64, statusID int) error
 	InsertMessage(ctx context.Context, convID int64, msgType, status, contentType, content, textContent string, senderID int, senderType string, private bool, meta json.RawMessage) (RoomMessage, error)
+	UpdateMessageMeta(ctx context.Context, messageID int64, meta json.RawMessage) error
 	ListRecentMessages(ctx context.Context, convID int64, limit int) ([]RoomMessage, error)
 
 	// Participants
@@ -48,6 +49,7 @@ type Store interface {
 	GetEscrowRoomByOrderNo(ctx context.Context, orderNo string) (*EscrowRoom, error)
 	UpdateEscrowStage(ctx context.Context, convID int64, stage int, contractNo *string) (EscrowRoom, error)
 	UpdateEscrowHandoffSummary(ctx context.Context, convID int64, summary string) error
+	UpdateEscrowSnapshot(ctx context.Context, convID int64, snapshot json.RawMessage) error
 	ListTimeoutAlerts(ctx context.Context, thresholdMinutes int) ([]EscrowAlert, error)
 
 	// Official CS Staff Identities
@@ -73,7 +75,7 @@ func NewSQLStore(db *sqlx.DB) *SQLStore {
 func splitDisplayName(name string) (string, string) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "游严选用户", ""
+		return "游选用户", ""
 	}
 	parts := strings.Fields(name)
 	if len(parts) == 1 {
@@ -235,7 +237,7 @@ func (s *SQLStore) EnsureDefaultEscrowInbox(ctx context.Context) (int, error) {
 
 	err = s.db.GetContext(ctx, &id, `
 		INSERT INTO inboxes (name, channel, enabled, config, "from", secret)
-		VALUES ('游严选一体化客服', 'livechat', TRUE, '{}'::jsonb, '', '')
+		VALUES ('游选一体化客服', 'livechat', TRUE, '{}'::jsonb, '', '')
 		RETURNING id
 	`)
 	return id, err
@@ -359,6 +361,24 @@ func (s *SQLStore) InsertMessage(ctx context.Context, convID int64, msgType, sta
 	}
 	msg.ExtractSenderRole()
 	return msg, nil
+}
+
+func (s *SQLStore) UpdateMessageMeta(ctx context.Context, messageID int64, meta json.RawMessage) error {
+	if len(meta) == 0 {
+		meta = json.RawMessage(`{}`)
+	}
+	res, err := s.db.ExecContext(ctx, `
+		UPDATE conversation_messages
+		SET meta = $2, updated_at = NOW()
+		WHERE id = $1
+	`, messageID, []byte(meta))
+	if err != nil {
+		return err
+	}
+	if rows, _ := res.RowsAffected(); rows == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
 func (s *SQLStore) ListRecentMessages(ctx context.Context, convID int64, limit int) ([]RoomMessage, error) {
@@ -597,6 +617,18 @@ func (s *SQLStore) UpdateEscrowHandoffSummary(ctx context.Context, convID int64,
 		SET ai_handoff_summary = $2, updated_at = NOW()
 		WHERE conversation_id = $1
 	`, convID, summary)
+	return err
+}
+
+func (s *SQLStore) UpdateEscrowSnapshot(ctx context.Context, convID int64, snapshot json.RawMessage) error {
+	if len(snapshot) == 0 {
+		snapshot = json.RawMessage(`{}`)
+	}
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE escrow_rooms
+		SET snapshot = $2, updated_at = NOW()
+		WHERE conversation_id = $1
+	`, convID, []byte(snapshot))
 	return err
 }
 

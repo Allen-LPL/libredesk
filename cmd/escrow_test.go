@@ -73,3 +73,50 @@ func TestAgentWSCheckOriginSameHostHTTPWhenDevEnabled(t *testing.T) {
 		t.Fatal("expected cross-host HTTP origin to remain rejected")
 	}
 }
+
+func TestEscrowOpenAuthEnforcesConfiguredKey(t *testing.T) {
+	origKey := ko.String("escrow.open_api_key")
+	origEnv := ko.String("app.env")
+	t.Cleanup(func() {
+		_ = ko.Set("escrow.open_api_key", origKey)
+		_ = ko.Set("app.env", origEnv)
+	})
+
+	_ = ko.Set("app.env", "dev")
+	_ = ko.Set("escrow.open_api_key", "yx-escrow-bridge-key-2026")
+
+	app := newValidatorTestApp(t)
+	called := false
+	wrapped := escrowOpenAuth(func(r *fastglue.Request) error {
+		called = true
+		return r.SendEnvelope(true)
+	})
+
+	runReq := func(hdrKey, hdrVal string) int {
+		called = false
+		ctx := &fasthttp.RequestCtx{}
+		ctx.Init(&fasthttp.Request{}, nil, nil)
+		ctx.Request.SetRequestURI("http://127.0.0.1:9000/api/v1/open/escrow/rooms")
+		if hdrKey != "" {
+			ctx.Request.Header.Set(hdrKey, hdrVal)
+		}
+		r := &fastglue.Request{RequestCtx: ctx, Context: app}
+		_ = wrapped(r)
+		return ctx.Response.StatusCode()
+	}
+
+	// Valid configured key succeeds.
+	if status := runReq("X-Escrow-Open-Key", "yx-escrow-bridge-key-2026"); status != fasthttp.StatusOK || !called {
+		t.Fatalf("expected 200 with valid X-Escrow-Open-Key, got status=%d called=%v", status, called)
+	}
+
+	// Wrong key must be rejected even in dev env.
+	if status := runReq("X-Escrow-Open-Key", "wrong-key"); status != fasthttp.StatusUnauthorized || called {
+		t.Fatalf("expected 401 with wrong X-Escrow-Open-Key, got status=%d called=%v", status, called)
+	}
+
+	// X-Escrow-Dev-Open must NOT bypass a configured open_api_key.
+	if status := runReq("X-Escrow-Dev-Open", "true"); status != fasthttp.StatusUnauthorized || called {
+		t.Fatalf("expected 401 when X-Escrow-Dev-Open tries to bypass configured key, got status=%d called=%v", status, called)
+	}
+}

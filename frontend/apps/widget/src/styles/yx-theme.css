@@ -1,86 +1,98 @@
-/* YX Trade v3.1 (DESIGN-new.md) Dual-Theme Design Tokens for Embeddable Widget */
+/* YOUXUAN GLOBAL v4.0 (DESIGN.md) Dual-Theme Design Tokens for Embeddable Widget */
 
 .libredesk-widget-app {
-  font-family: 'Geist', 'HarmonyOS Sans SC', 'PingFang SC', -apple-system, 'Microsoft YaHei', sans-serif;
-  --radius: 0.375rem;
+  font-family:
+    'Plus Jakarta Sans', 'HarmonyOS Sans SC', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', -apple-system, sans-serif;
+  --radius: 0.5rem;
 }
 
 .libredesk-widget-app[data-theme='light'],
 :root[data-theme='light'] {
-  --yx-bg-page: #fafafa;
+  --yx-bg-page: #f4f6fa;
   --yx-bg-header: #ffffff;
-  --yx-bg-surface: #f4f4f5;
+  --yx-bg-surface: #f1f5f9;
   --yx-bg-card: #ffffff;
-  --yx-bg-elevated: #efeff1;
-  --yx-border-subtle: #e5e5e5;
-  --yx-border-strong: #d4d4d4;
-  --yx-text-main: #0a0a0a;
-  --yx-text-secondary: #52525b;
-  --yx-text-muted: #71717a;
+  --yx-bg-elevated: #f1f5f9;
+  --yx-border-subtle: #e6ecf4;
+  --yx-border-strong: #cbd5e1;
+  --yx-text-main: #0f172a;
+  --yx-text-secondary: #475569;
+  --yx-text-muted: #64748b;
+  --yx-emerald: #059669;
+  --yx-emerald-hi: #047857;
+  --yx-gold: #f5b82e;
+  --yx-gold-ink: #0b0e14;
+  --yx-gold-text: #b45309;
 
-  --background: 0 0% 98%;
-  --foreground: 0 0% 4%;
+  --background: 220 33% 97%;
+  --foreground: 222 47% 11%;
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 4%;
+  --card-foreground: 222 47% 11%;
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 4%;
-  --primary: 16 100% 56%;
+  --popover-foreground: 222 47% 11%;
+  --primary: 161 94% 30%;
   --primary-foreground: 0 0% 100%;
-  --secondary: 240 5% 96%;
-  --secondary-foreground: 0 0% 4%;
-  --muted: 240 5% 96%;
-  --muted-foreground: 240 4% 46%;
-  --accent: 240 5% 94%;
-  --accent-foreground: 0 0% 4%;
-  --border: 0 0% 90%;
-  --input: 0 0% 83%;
-  --ring: 16 100% 56%;
-  --success: 160 84% 39%;
-  --warning: 32 95% 44%;
+  --secondary: 210 40% 96%;
+  --secondary-foreground: 222 47% 11%;
+  --muted: 210 40% 96%;
+  --muted-foreground: 215 19% 35%;
+  --accent: 214 38% 93%;
+  --accent-foreground: 222 47% 11%;
+  --border: 214 38% 93%;
+  --input: 213 27% 84%;
+  --ring: 161 94% 30%;
+  --success: 161 94% 30%;
+  --warning: 38 92% 50%;
   --destructive: 0 84% 60%;
 }
 
 .libredesk-widget-app[data-theme='dark'],
 :root[data-theme='dark'] {
-  --yx-bg-page: #0a0a0a;
-  --yx-bg-header: #171717;
-  --yx-bg-surface: #121215;
-  --yx-bg-card: #16171b;
-  --yx-bg-elevated: #1f2128;
-  --yx-border-subtle: #262626;
-  --yx-border-strong: #404040;
-  --yx-text-main: #fafafa;
-  --yx-text-secondary: #a1a6b4;
-  --yx-text-muted: #717684;
+  --yx-bg-page: #0b0e14;
+  --yx-bg-header: #121722;
+  --yx-bg-surface: #121722;
+  --yx-bg-card: #121722;
+  --yx-bg-elevated: #171e2c;
+  --yx-border-subtle: rgba(255, 255, 255, 0.08);
+  --yx-border-strong: rgba(255, 255, 255, 0.14);
+  --yx-text-main: #f8fafc;
+  --yx-text-secondary: #9aa6bc;
+  --yx-text-muted: #64748b;
+  --yx-emerald: #10b981;
+  --yx-emerald-hi: #34d399;
+  --yx-gold: #f5b82e;
+  --yx-gold-ink: #0b0e14;
+  --yx-gold-text: #f5b82e;
 
-  --background: 0 0% 4%;
-  --foreground: 0 0% 98%;
-  --card: 228 10% 10%;
-  --card-foreground: 0 0% 98%;
-  --popover: 228 10% 10%;
-  --popover-foreground: 0 0% 98%;
-  --primary: 16 100% 56%;
-  --primary-foreground: 0 0% 100%;
-  --secondary: 227 13% 14%;
-  --secondary-foreground: 0 0% 98%;
-  --muted: 227 13% 14%;
-  --muted-foreground: 223 11% 67%;
-  --accent: 227 13% 16%;
-  --accent-foreground: 0 0% 98%;
-  --border: 0 0% 15%;
-  --input: 0 0% 25%;
-  --ring: 16 100% 56%;
+  --background: 220 29% 6%;
+  --foreground: 210 40% 98%;
+  --card: 221 31% 10%;
+  --card-foreground: 210 40% 98%;
+  --popover: 221 31% 10%;
+  --popover-foreground: 210 40% 98%;
+  --primary: 160 84% 39%;
+  --primary-foreground: 220 29% 6%;
+  --secondary: 220 31% 13%;
+  --secondary-foreground: 210 40% 98%;
+  --muted: 220 31% 13%;
+  --muted-foreground: 219 20% 67%;
+  --accent: 220 32% 17%;
+  --accent-foreground: 210 40% 98%;
+  --border: 220 22% 18%;
+  --input: 220 22% 24%;
+  --ring: 160 84% 39%;
   --success: 160 84% 39%;
-  --warning: 32 95% 44%;
+  --warning: 38 92% 50%;
   --destructive: 0 84% 60%;
 }
 
 .yx-widget-header {
   background-color: var(--yx-bg-header);
-  border-bottom: 1px solid var(--yx-border-strong);
+  border-bottom: 1px solid var(--yx-border-subtle);
 }
 
 .yx-tabular-nums {
-  font-family: 'Geist Mono', 'DIN Alternate', 'HarmonyOS Sans SC', monospace;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   font-variant-numeric: tabular-nums;
 }
