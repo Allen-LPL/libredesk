@@ -89,7 +89,7 @@ onMounted(fetchAlerts)
           </h2>
         </div>
         <p class="text-xs text-muted-foreground mt-0.5">
-          实时监控滞留超时的 3 人担保交易群（锁号 / 验号 / 换绑 / 签约），点击直达会话处理。
+          监控超时未处理的交易群聊订单，点击直达对应会话跟进。
         </p>
       </div>
 

@@ -240,7 +240,7 @@ const handleHandoffEscrow = async () => {
     }
 
     const handoffPayload = {
-      reason: '买家点击转接真人客服 / 拉起 3 人担保群',
+      reason: '买家点击转接真人客服 / 建立交易群聊',
       product_id: ctx.product_id || undefined,
       product_code: ctx.product_code || undefined,
       game_alias: ctx.game_alias || undefined,

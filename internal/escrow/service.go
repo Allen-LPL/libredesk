@@ -1583,7 +1583,7 @@ func buildDeterministicHandoffSummary(msgs []RoomMessage, prodCtx *ProductContex
 	joinedBuyer := strings.Join(buyerTexts, " ")
 	switch {
 	case strings.Contains(joinedBuyer, "下单") || strings.Contains(joinedBuyer, "买了") || strings.Contains(joinedBuyer, "锁号") || strings.Contains(reason, "下单"):
-		buyerIntent = "高意向拍下锁号，准备进入 3 人担保验号流程"
+		buyerIntent = "高意向拍下锁号，准备进入群聊验号交接"
 	case strings.Contains(joinedBuyer, "砍价") || strings.Contains(joinedBuyer, "便宜") || strings.Contains(joinedBuyer, "最低"):
 		buyerIntent = "意向议价，需协助联系卖家确认底价"
 	case strings.Contains(joinedBuyer, "包赔") || strings.Contains(joinedBuyer, "找回") || strings.Contains(joinedBuyer, "安全"):
@@ -1766,7 +1766,7 @@ func (s *Service) generateAndStoreAIReply(ctx context.Context, conv Conversation
 		}
 		sysPrompt := `你是游选游戏账号交易平台的 L1 AI 售前与担保助理。回答要简洁、准确、专业、用中文：
 1. 结合当前商品信息和知识库内容直接解答买家问题；
-2. 严禁承诺未经核实的私下优惠，遇复杂议价/验号/纠纷引导买家点击「转真人 / 拉起3人担保群」；
+2. 严禁承诺未经核实的私下优惠，遇复杂议价/验号/纠纷引导买家点击「转真人 / 拉起交易群聊」；
 3. 提醒认准平台官方工号核验与站内担保交易。`
 		userPrompt := fmt.Sprintf("商品信息：%s\n知识库参考：\n%s\n买家问题：%s", mustCompactJSON(prodCtx), kbBuf.String(), question)
 
@@ -1819,7 +1819,7 @@ func buildDeterministicAIReply(prodCtx *ProductContext, question string, snippet
 			}
 			b.WriteString("。")
 		}
-		b.WriteString("\n您可以直接询问账号详情、验号/换绑流程、找回包赔规则，或随时点击「转人工/拉起 3 人担保群」由官方交易专员一对一跟进。")
+		b.WriteString("\n您可以直接询问账号详情、验号/换绑流程、找回包赔规则，或随时点击「转人工/建立交易群聊」由官方交易专员一对一跟进。")
 		return b.String()
 	}
 
@@ -1846,7 +1846,7 @@ func buildDeterministicAIReply(prodCtx *ProductContext, question string, snippet
 		if len(prodCtxHighlights(prodCtx)) > 0 {
 			b.WriteString("该账号核心亮点：" + strings.Join(prodCtxHighlights(prodCtx), "、") + "。")
 		}
-		b.WriteString("如需人工上号复核或立即建群担保交易，可随时点击「转人工 / 拉起 3 人担保群」。")
+		b.WriteString("如需人工上号复核或立即建群担保交易，可随时点击「转人工 / 建立交易群聊」。")
 	}
 
 	if len(snippets) > 0 {

@@ -780,7 +780,7 @@ func TestPublicSessionAIAndSeamlessHandoffToEscrow(t *testing.T) {
 	// Trigger seamless AI -> Human / 3-party Escrow handoff.
 	handoff, err := svc.HandoffToEscrow(ctx, HandoffToEscrowInput{
 		ConversationUUID: sess.ConversationUUID,
-		Reason:           "买家申请拉起3人担保群验号",
+		Reason:           "买家申请拉起交易群聊验号",
 		Seller:           &PartyInput{ExternalUserID: "u_seller_99", Name: "号主老陈"},
 	})
 	if err != nil {

@@ -59,9 +59,9 @@ const isTerminalStage = computed(
 )
 
 const modeLabel = computed(() => {
-  if (escrowStore.mode === 'escrow') return '3人担保群'
-  if (escrowStore.mode === 'human') return '1v1 真人专服'
-  return 'AI 助理接待中'
+  if (escrowStore.mode === 'escrow') return '交易群聊'
+  if (escrowStore.mode === 'human') return '人工客服'
+  return '智能客服'
 })
 
 const modeToneClass = computed(() => {
@@ -594,7 +594,7 @@ onUnmounted(() => {
         <div class="rounded-[6px] border border-dashed border-border bg-muted/30 p-2.5 space-y-2">
           <div class="font-semibold text-foreground">尚未绑定担保订单</div>
           <p class="text-[11px] text-muted-foreground leading-relaxed">
-            可一键生成售前咨询概要，或填写订单号升级为 3 人担保群。
+            可一键生成售前咨询概要，或填写订单号升级为 交易群聊。
           </p>
           <div class="grid grid-cols-2 gap-1.5">
             <Input v-model="handoffOrderNo" placeholder="订单号（可选）" class="h-7 rounded-[4px] text-xs font-mono" />
@@ -610,7 +610,7 @@ onUnmounted(() => {
           >
             <Loader2 v-if="busyAction === 'handoff'" class="mr-1 size-3 animate-spin" />
             <Users v-else class="mr-1 size-3" />
-            转接人工 / 拉起 3 人担保群
+            转接人工 / 建立交易群聊
           </Button>
         </div>
       </template>

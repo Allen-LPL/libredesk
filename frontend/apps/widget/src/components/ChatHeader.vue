@@ -24,7 +24,7 @@
         class="inline-flex items-center gap-1 rounded-[8px] border border-[#10B981]/30 bg-[#10B981]/12 px-2 py-0.5 text-[11px] font-semibold text-[#047857] dark:text-[#34D399] whitespace-nowrap shrink-0"
       >
         <ShieldCheck class="size-3" aria-hidden="true" />
-        {{ widgetStore.escrowMode === 'escrow' ? '3人担保群' : '真人专服' }}
+        {{ widgetStore.escrowMode === 'escrow' ? '交易群聊' : '人工客服' }}
       </span>
       <Button
         v-else

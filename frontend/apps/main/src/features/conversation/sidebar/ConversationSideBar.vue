@@ -3,7 +3,7 @@
     <div class="flex h-14 shrink-0 items-center border-b border-border px-3">
       <TabsList class="h-full w-full justify-start gap-5 rounded-none bg-transparent p-0">
         <TabsTrigger value="details" :class="SIDEBAR_TAB_CLASS">{{ $t('copilot.details') }}</TabsTrigger>
-        <TabsTrigger value="escrow" :class="SIDEBAR_TAB_CLASS">担保交易</TabsTrigger>
+        <TabsTrigger value="escrow" :class="SIDEBAR_TAB_CLASS">交易信息</TabsTrigger>
         <TabsTrigger value="copilot" :class="SIDEBAR_TAB_CLASS" @pointerdown="copilotPointerOpened = activeTab !== 'copilot'">{{ COPILOT_NAME }}</TabsTrigger>
       </TabsList>
     </div>

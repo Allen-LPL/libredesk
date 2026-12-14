@@ -260,7 +260,7 @@ export class WebSocketClient {
     }
     notifyHighPriorityEscrow(
       'AI 交接人工担保通知',
-      payload.handoff_card?.summary || '买家已转接真人专服 / 3人担保群',
+      payload.handoff_card?.summary || '买家已转接人工客服 / 交易群聊',
       `escrow-handoff-${uuid}`
     )
   }
