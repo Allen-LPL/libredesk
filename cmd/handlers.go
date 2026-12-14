@@ -368,9 +368,11 @@ func initHandlers(g *fastglue.Fastglue, hub *ws.Hub) {
 		return handlePublicEscrowWS(r, hub)
 	}, "public"))
 
-	// OpenAPI escrow room bootstrap (trade backend / checkout).
+	// OpenAPI escrow room bootstrap & authenticated participant messaging (trade backend / checkout).
 	g.POST("/api/v1/open/escrow/rooms", escrowOpenAuth(handleOpenCreateEscrowRoom))
 	g.OPTIONS("/api/v1/open/escrow/rooms", handleEscrowCORSOptions)
+	g.POST("/api/v1/open/escrow/rooms/{uuid}/messages", escrowOpenAuth(handleOpenEscrowRoomMessage))
+	g.OPTIONS("/api/v1/open/escrow/rooms/{uuid}/messages", handleEscrowCORSOptions)
 
 	// Authenticated escrow room operations, copilot, timeout alerts & staff management.
 	g.POST("/api/v1/conversations/{uuid}/handoff-escrow", auth(handleEscrowHandoff))

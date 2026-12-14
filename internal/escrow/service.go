@@ -1233,6 +1233,67 @@ func (s *Service) SendPublicSessionMessage(ctx context.Context, convUUID string,
 	return res, nil
 }
 
+// SendOpenParticipantMessage posts a message on behalf of a verified escrow
+// participant (such as the seller or buyer) through the authenticated OpenAPI
+// / JWT bridge, preserving true sender_id and yx_sender_role attribution.
+func (s *Service) SendOpenParticipantMessage(ctx context.Context, convUUID string, in OpenParticipantMessageInput) (*PublicSessionMessageResult, error) {
+	content := strings.TrimSpace(in.Content)
+	if content == "" {
+		return nil, envelope.NewError(envelope.InputError, "content is required", nil)
+	}
+	role := strings.TrimSpace(strings.ToLower(in.SenderRole))
+	if role != RoleSeller && role != RoleBuyer {
+		return nil, envelope.NewError(envelope.InputError, "sender_role must be seller or buyer", nil)
+	}
+	conv, err := s.store.GetConversationByUUID(ctx, convUUID)
+	if err != nil {
+		return nil, wrapStoreErr(err)
+	}
+	participants, err := s.store.ListActiveParticipants(ctx, conv.ID)
+	if err != nil {
+		return nil, wrapStoreErr(err)
+	}
+
+	var matched *Participant
+	for i := range participants {
+		p := &participants[i]
+		if in.SenderUserID > 0 && p.UserID == in.SenderUserID {
+			matched = p
+			break
+		}
+		if p.Role == role {
+			matched = p
+			break
+		}
+	}
+	if matched == nil {
+		return nil, envelope.NewError(envelope.NotFoundError, "participant not found in escrow room", nil)
+	}
+	if matched.IsMuted {
+		return nil, envelope.NewError(envelope.PermissionError, "您已被当前担保群禁言，暂无法发送消息", nil)
+	}
+
+	msgMeta, _ := json.Marshal(map[string]any{
+		"yx_sender_role": matched.Role,
+	})
+	msg, err := s.store.InsertMessage(ctx, conv.ID, "incoming", "received", "text", content, content, matched.UserID, "contact", false, msgMeta)
+	if err != nil {
+		return nil, wrapStoreErr(err)
+	}
+	msg.ConversationUUID = conv.UUID
+
+	s.broadcastRoomEvent(conv.UUID, participants, wsmodels.MessageTypeEscrowMessage, map[string]any{
+		"message": msg,
+	})
+
+	room, _ := s.store.GetEscrowRoomByConvID(ctx, conv.ID)
+	mode := extractSessionMode(conv.Meta, room != nil, conv.AssignedUserID != nil)
+	return &PublicSessionMessageResult{
+		Mode:    mode,
+		Message: &msg,
+	}, nil
+}
+
 // SubmitPublicEvaluation persists a buyer satisfaction rating (1-5 stars + optional comment)
 // to PostgreSQL across conversations.meta, conversation_messages (updating any existing
 // yx_eval_card or inserting a submitted one), and escrow_rooms.snapshot, then fans out via WS.

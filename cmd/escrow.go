@@ -308,6 +308,24 @@ func handleOpenCreateEscrowRoom(r *fastglue.Request) error {
 	return r.SendEnvelope(res)
 }
 
+// POST /api/v1/open/escrow/rooms/{uuid}/messages
+func handleOpenEscrowRoomMessage(r *fastglue.Request) error {
+	app := r.Context.(*App)
+	uuid := pathParamString(r, "uuid")
+	if uuid == "" {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.InputError, "conversation uuid is required", nil))
+	}
+	var req escrow.OpenParticipantMessageInput
+	if err := json.Unmarshal(r.RequestCtx.PostBody(), &req); err != nil {
+		return sendErrorEnvelope(r, envelope.NewError(envelope.InputError, "invalid JSON payload", nil))
+	}
+	res, err := app.escrow.SendOpenParticipantMessage(app.ctx, uuid, req)
+	if err != nil {
+		return sendErrorEnvelope(r, err)
+	}
+	return r.SendEnvelope(res)
+}
+
 // POST /api/v1/conversations/{uuid}/handoff-escrow
 func handleEscrowHandoff(r *fastglue.Request) error {
 	app := r.Context.(*App)

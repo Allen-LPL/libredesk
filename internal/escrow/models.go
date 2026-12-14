@@ -691,3 +691,12 @@ type PublicEvaluateResult struct {
 	Evaluation       EvalRecord   `json:"evaluation"`
 	CardMessage      *RoomMessage `json:"card_message,omitempty"`
 }
+
+// OpenParticipantMessageInput delivers an authenticated participant message
+// (e.g. seller or buyer routed by the trade backend / JWT bridge) into an
+// active 3-party escrow room with true participant attribution.
+type OpenParticipantMessageInput struct {
+	SenderRole   string `json:"sender_role"`
+	SenderUserID int    `json:"sender_user_id,omitempty"`
+	Content      string `json:"content"`
+}
