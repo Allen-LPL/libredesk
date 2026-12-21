@@ -883,11 +883,41 @@ func (s *Service) TransferEscrowRoom(ctx context.Context, convUUID string, in Tr
 		return nil, wrapStoreErr(err)
 	}
 
-	if err := s.store.AssignConversationAgent(ctx, conv.ID, targetAgent.ID); err != nil {
+	fromAgentID := in.FromAgentID
+	inheritedRole := RoleAgent
+	fromAgentName := ""
+	shouldReassignPrimary := true
+
+	if fromAgentID > 0 && fromAgentID != targetAgent.ID {
+		if existing, pErr := s.store.GetActiveParticipant(ctx, conv.ID, fromAgentID); pErr == nil && existing != nil {
+			if existing.Role == RoleAgent || existing.Role == RoleSupervisor {
+				inheritedRole = existing.Role
+			}
+			fromAgentName = strings.TrimSpace(existing.DisplayName)
+		}
+		if fromAgentName == "" {
+			if fromUser, uErr := s.store.GetUserByID(ctx, fromAgentID); uErr == nil {
+				fromAgentName = fromUser.DisplayName()
+			}
+		}
+		// Only reassign primary conversation assignee when replacing the primary assignee (or unassigned).
+		if conv.AssignedUserID != nil && *conv.AssignedUserID != fromAgentID {
+			shouldReassignPrimary = false
+		}
+	}
+
+	if shouldReassignPrimary {
+		if err := s.store.AssignConversationAgent(ctx, conv.ID, targetAgent.ID); err != nil {
+			return nil, wrapStoreErr(err)
+		}
+	}
+	if _, err := s.store.UpsertParticipant(ctx, conv.ID, targetAgent.ID, inheritedRole); err != nil {
 		return nil, wrapStoreErr(err)
 	}
-	if _, err := s.store.UpsertParticipant(ctx, conv.ID, targetAgent.ID, RoleAgent); err != nil {
-		return nil, wrapStoreErr(err)
+	if fromAgentID > 0 && fromAgentID != targetAgent.ID {
+		if err := s.store.RemoveParticipant(ctx, conv.ID, fromAgentID); err != nil {
+			return nil, wrapStoreErr(err)
+		}
 	}
 
 	actorID := in.ActorID
@@ -895,22 +925,33 @@ func (s *Service) TransferEscrowRoom(ctx context.Context, convUUID string, in Tr
 		actorID = targetAgent.ID
 	}
 	transferText := fmt.Sprintf("担保专员已转接至 %s", targetAgent.DisplayName())
+	if fromAgentName != "" {
+		transferText = fmt.Sprintf("客服 %s 已转接给 %s（历史聊天记录已同步可见）", fromAgentName, targetAgent.DisplayName())
+	}
 	if note := strings.TrimSpace(in.Note); note != "" {
 		transferText += fmt.Sprintf("（备注：%s）", note)
 	}
 	auditMeta, _ := json.Marshal(map[string]any{
 		"yx_event":        "room_transferred",
 		"yx_sender_role":  RoleAgent,
+		"from_agent_id":   fromAgentID,
 		"target_agent_id": targetAgent.ID,
 	})
-	_, _ = s.store.InsertMessage(ctx, conv.ID, "activity", "sent", "text", transferText, transferText, actorID, "agent", false, auditMeta)
+	auditMsg, _ := s.store.InsertMessage(ctx, conv.ID, "activity", "sent", "text", transferText, transferText, actorID, "agent", false, auditMeta)
 
 	detail, err := s.GetEscrowRoomDetail(ctx, convUUID)
 	if err != nil {
 		return nil, err
 	}
+	if auditMsg.ID > 0 {
+		auditMsg.ConversationUUID = conv.UUID
+		s.broadcastRoomEvent(conv.UUID, detail.Participants, wsmodels.MessageTypeEscrowMessage, map[string]any{
+			"message": auditMsg,
+		})
+	}
 	s.broadcastRoomEvent(conv.UUID, detail.Participants, wsmodels.MessageTypeEscrowParticipant, map[string]any{
 		"action":          "transferred",
+		"from_agent_id":   fromAgentID,
 		"target_agent_id": targetAgent.ID,
 		"target_agent":    targetAgent.DisplayName(),
 		"participants":    detail.Participants,

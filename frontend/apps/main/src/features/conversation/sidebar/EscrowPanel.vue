@@ -94,8 +94,13 @@ const participantForm = reactive({
   role: 'seller'
 })
 
+const activeAgentParticipants = computed(() =>
+  participants.value.filter((p) => p.role === 'agent' || p.role === 'supervisor')
+)
+
 // Transfer agent state
 const showTransfer = ref(false)
+const transferFromAgentId = ref('')
 const transferAgentId = ref('')
 const transferNote = ref('')
 
@@ -291,10 +296,16 @@ async function handleTransferAgent() {
   if (!conversationUUID.value || !targetId || busyAction.value) return
   busyAction.value = 'transfer'
   try {
-    await escrowStore.transferRoom(conversationUUID.value, {
+    const payload = {
       target_agent_id: targetId,
       note: transferNote.value.trim()
-    })
+    }
+    const fromId = Number(transferFromAgentId.value)
+    if (fromId > 0) {
+      payload.from_agent_id = fromId
+    }
+    await escrowStore.transferRoom(conversationUUID.value, payload)
+    transferFromAgentId.value = ''
     transferAgentId.value = ''
     transferNote.value = ''
     showTransfer.value = false
@@ -704,6 +715,16 @@ onUnmounted(() => {
         class="rounded-[4px] border border-border bg-muted/40 p-2 space-y-1.5"
         @submit.prevent="handleTransferAgent"
       >
+        <select
+          v-if="activeAgentParticipants.length"
+          v-model="transferFromAgentId"
+          class="h-7 w-full rounded-[4px] border border-input bg-background px-2 text-xs text-foreground"
+        >
+          <option value="">转交主负责人（默认保留原成员）</option>
+          <option v-for="p in activeAgentParticipants" :key="p.user_id" :value="p.user_id">
+            替换群内客服：{{ p.display_name || p.email || `客服 #${p.user_id}` }}
+          </option>
+        </select>
         <select
           v-model="transferAgentId"
           class="h-7 w-full rounded-[4px] border border-input bg-background px-2 text-xs text-foreground"

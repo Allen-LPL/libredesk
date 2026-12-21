@@ -615,6 +615,7 @@ type AddParticipantInput struct {
 }
 
 type TransferRoomInput struct {
+	FromAgentID   int    `json:"from_agent_id,omitempty"`
 	TargetAgentID int    `json:"target_agent_id"`
 	AgentID       int    `json:"agent_id,omitempty"`
 	Note          string `json:"note,omitempty"`
